@@ -1,0 +1,99 @@
+import Icon from "./icons";
+import { WEEKDAYS, compactDate, dateKey, duration, minutesAt, pad } from "./planner-data";
+
+export function TaskRow({task, category, selected, today, open, toggleTask, toggleSubtask}) {
+  return <li className="task-row">
+    <div className="task-main">
+      <button className="check-control" type="button" role="checkbox" aria-checked={task.done}
+        aria-label={task.title + " 완료"} onClick={() => toggleTask(task.id)}>
+        <span>{task.done && <Icon name="check" size={14}/>}</span>
+      </button>
+      <div className="task-text">
+        <button className={"task-title" + (task.done ? " checked" : "")} onClick={() => open("task", {id: task.id})}>{task.title}</button>
+        <div className="task-meta">
+          {category && <span className="tag" data-tone={category.tone}>{category.name}</span>}
+          {task.due && <span className={task.due < today && !task.done ? "overdue" : ""}>
+            {task.due < today && !task.done ? "지남" : "마감"} {task.due.slice(5).replace("-", "/")}
+          </span>}
+        </div>
+      </div>
+      {task.minutes > 0 && <small className="estimate">{duration(task.minutes)}</small>}
+      <button className="icon-btn time-btn" aria-label={task.title + " 시간 배정"} onClick={() => open("block", {task: task.id, day: selected})}>
+        <Icon name="clock" size={18}/>
+      </button>
+    </div>
+    {task.subtasks.length > 0 && <ul className="subtasks" aria-label={task.title + " 하위 할 일"}>{task.subtasks.map((subtask) =>
+      <li key={subtask.id}><label className={subtask.done ? "checked" : ""}>
+        <input type="checkbox" checked={subtask.done} onChange={() => toggleSubtask(task.id, subtask.id)}/>
+        {subtask.title}
+      </label></li>)}</ul>}
+  </li>;
+}
+
+export function Timeline({blocks, tasks, categoryFor, open, selected, today}) {
+  return <section className="panel timeline-panel" aria-labelledby="timeline-title">
+    <div className="panel-head">
+      <div><h2 id="timeline-title">24시간 타임라인</h2>
+        <p>{blocks.length}개 시간 블록</p></div>
+      <button className="icon-btn outline" aria-label="시간 블록 추가" onClick={() => open("block", {day: selected})}>
+        <Icon name="plus" size={18}/>
+      </button>
+    </div>
+    <div className="timeline-scroll" tabIndex={0} aria-label="시간대별 일정" ref={(element) => {
+      if (element && !element.dataset.positioned) {
+        element.scrollTop = 8 * 48;
+        element.dataset.positioned = "true";
+      }
+    }}>
+      <div className="timeline">
+        {Array.from({length: 24}, (_, hour) =>
+          <div className="hour" key={hour}><span>{pad(hour)}:00</span><i/></div>)}
+        {blocks.map((block) => {
+          const task = tasks.find((item) => item.id === block.task);
+          const title = task?.title ?? "일정";
+          const label = block.start + "–" + block.end;
+          return <button className="block" data-tone={categoryFor(task)?.tone ?? "blue"} key={block.id}
+            style={{top: minutesAt(block.start) * 48 / 60 + 6, height: Math.max(22, (minutesAt(block.end) - minutesAt(block.start)) * 48 / 60 - 2)}}
+            onClick={() => open("block", block)} title={title + " " + label}>
+            <strong>{title}</strong><small>{label}</small>
+          </button>;
+        })}
+      </div>
+    </div>
+    {blocks.length === 0 && <p className="timeline-empty">{selected === today ? "오늘" : "이날"} 배정된 시간이 없습니다.</p>}
+  </section>;
+}
+
+export function DayBoard({date, items, minutes, today, tomorrow, open, children}) {
+  const key = dateKey(date);
+  const label = key === today ? "오늘" : key === tomorrow ? "내일" : compactDate(date);
+  return <section className="panel day-board" aria-label={label + " 할 일"}>
+    <div className="panel-head">
+      <div><h2>{label}</h2><p>{key === today || key === tomorrow ? compactDate(date) + " · " : ""}{WEEKDAYS[date.getDay()]}요일</p></div>
+      <span className="estimate" title="계획된 작업 시간">{duration(minutes)}</span>
+    </div>
+    {items.length > 0 ? <ul className="task-list">{children}</ul> : <div className="empty"><Icon name="inbox" size={22}/>계획된 할 일이 없습니다.</div>}
+    <button className="board-add" aria-label={label + " 할 일 추가"} onClick={() => open("task", {day: key})}>
+      <Icon name="plus" size={16}/>할 일 추가
+    </button>
+  </section>;
+}
+
+export function MonthGrid({monthCells, today, month, itemsFor, selectDay, categoryFor}) {
+  return <section className="panel calendar" aria-label="월간 계획 달력">
+    <div className="calendar-grid">
+      {WEEKDAYS.map((label) => <b key={label} className="weekday">{label}</b>)}
+      {monthCells.map((date) => {
+        const key = dateKey(date);
+        const items = itemsFor(key);
+        return <button key={key} className="calendar-day" data-other-month={date.getMonth() !== month}
+          aria-current={key === today ? "date" : undefined} onClick={() => selectDay(key)}>
+          <strong>{date.getDate()}</strong>
+          {items.slice(0, 2).map((task) =>
+            <span key={task.id} className="tag" data-tone={categoryFor(task)?.tone ?? "gray"}>{task.title}</span>)}
+          {items.length > 2 && <small>+{items.length - 2}개</small>}
+        </button>;
+      })}
+    </div>
+  </section>;
+}
