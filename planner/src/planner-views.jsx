@@ -2,6 +2,7 @@ import Icon from "./icons";
 import { WEEKDAYS, compactDate, dateKey, duration, minutesAt, pad } from "./planner-data";
 
 export function TaskRow({task, category, selected, today, open, toggleTask, toggleSubtask}) {
+  const overdue = !task.done && task.due < today;
   return <li className="task-row">
     <div className="task-main">
       <button className="check-control" type="button" role="checkbox" aria-checked={task.done}
@@ -12,8 +13,8 @@ export function TaskRow({task, category, selected, today, open, toggleTask, togg
         <button className={"task-title" + (task.done ? " checked" : "")} onClick={() => open("task", {id: task.id})}>{task.title}</button>
         <div className="task-meta">
           {category && <span className="tag" data-tone={category.tone}>{category.name}</span>}
-          {task.due && <span className={task.due < today && !task.done ? "overdue" : ""}>
-            {task.due < today && !task.done ? "지남" : "마감"} {task.due.slice(5).replace("-", "/")}
+          {task.due && <span className={overdue ? "overdue" : ""}>
+            {overdue ? "지남" : "마감"} {task.due.slice(5).replace("-", "/")}
           </span>}
         </div>
       </div>
@@ -95,5 +96,28 @@ export function MonthGrid({monthCells, today, month, itemsFor, selectDay, catego
         </button>;
       })}
     </div>
+  </section>;
+}
+
+export function Trash({tasks, categoryFor, error, onRestore, onDelete}) {
+  return <section className="panel" aria-label="휴지통에 있는 일정">
+    {error && <p className="form-error trash-error" role="alert">{error}</p>}
+    {tasks.length ? <ul className="task-list">{tasks.map((task) => {
+      const category = categoryFor(task);
+      return <li key={task.id} className="task-row trash-row">
+        <div className="trash-task">
+          <strong>{task.title}</strong>
+          {(category || task.day || task.due) && <div className="task-meta">
+            {category && <span className="tag" data-tone={category.tone}>{category.name}</span>}
+            {task.day && <span>예정 {task.day}</span>}
+            {task.due && <span>마감 {task.due}</span>}
+          </div>}
+        </div>
+        <div className="trash-actions">
+          <button type="button" className="small-btn" aria-label={task.title + " 복원"} onClick={() => onRestore(task.id)}>복원</button>
+          <button type="button" className="danger" aria-label={task.title + " 영구 삭제"} onClick={() => onDelete(task)}>영구 삭제</button>
+        </div>
+      </li>;
+    })}</ul> : <p className="empty"><Icon name="trash" size={22}/>휴지통이 비어 있습니다.</p>}
   </section>;
 }

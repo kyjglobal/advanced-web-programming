@@ -111,15 +111,16 @@ function CategoryField({ categories, initialCategory, onCreateCategory }) {
   );
 }
 
-function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd, year, onSubmit, onClose, onDeleteBlock, onCreateCategory, error }) {
+function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd, year, onSubmit, onClose, onDeleteBlock, onTrashTask, onCreateCategory, error }) {
   const dialog = useRef(null);
   const task = form.kind === "task" ? tasks.find(item => item.id === form.id) : undefined;
   const isBlock = form.kind === "block";
+  const isDelete = form.kind === "deleteTask";
   const heading = isBlock
     ? (form.id ? "시간 블록 수정" : "시간 배정")
     : form.kind === "task"
       ? (form.id ? "할 일 수정" : "할 일 추가")
-      : "목표 추가";
+      : isDelete ? "일정 영구 삭제" : "목표 추가";
 
   useEffect(() => {
     const element = dialog.current;
@@ -133,6 +134,7 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
       ref={dialog}
       className="dialog"
       aria-labelledby="planner-editor-title"
+      aria-describedby={isDelete ? "delete-task-description" : undefined}
       onCancel={event => {
         event.preventDefault();
         onClose();
@@ -148,7 +150,10 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
             <Icon name="close" size={20} />
           </button>
         </div>
-        {!isBlock && (
+        {isDelete && <p id="delete-task-description" className="delete-task-description">
+          <strong>‘{form.title}’</strong> 및 연결된 시간 배정을 영구 삭제할까요? 삭제 후에는 복원할 수 없습니다.
+        </p>}
+        {!isBlock && !isDelete && (
           <label>
             {form.kind === "task" ? "할 일 이름" : "목표 이름"}
             <input data-initial-focus name="title" required maxLength={80} defaultValue={task?.title ?? ""} />
@@ -219,8 +224,13 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="dialog-actions">
           {isBlock && form.id && <button type="button" className="danger" onClick={() => onDeleteBlock(form.id)}>시간 배정 삭제</button>}
-          <button type="button" className="small-btn" onClick={onClose}>취소</button>
-          <button type="submit" className="primary">저장</button>
+          {task && <button type="button" className="danger" onClick={() => onTrashTask(task.id)}>일정 취소</button>}
+          <button type="button" className="small-btn" onClick={onClose} data-initial-focus={isDelete ? "" : undefined}>
+            {task ? "닫기" : "취소"}
+          </button>
+          <button type="submit" className={isDelete ? "danger delete-confirm" : "primary"}>
+            {isDelete ? "영구 삭제" : "저장"}
+          </button>
         </div>
       </form>
     </dialog>

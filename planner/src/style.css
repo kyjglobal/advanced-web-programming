@@ -119,7 +119,7 @@ button:not(.primary):not(.block):not(.path-active):active { background-color: va
   border-right: 1px solid var(--line); padding: 24px 15px 16px; min-width: 0; display: flex; flex-direction: column;
 }
 .nav-label { margin: 0 9px 8px; font-size: .8125rem; font-weight: 650; color: var(--muted); }
-.sidebar nav, .categories { display: grid; gap: 4px; }
+.sidebar nav, .planner-links, .categories { display: grid; gap: 4px; }
 .sidebar nav button, .categories button {
   display: flex; align-items: center; gap: 10px; justify-content: flex-start; width: 100%; min-height: 40px;
   text-align: left; padding: 6px 9px; background: transparent; border: 0; border-radius: 8px; color: var(--muted);
@@ -176,6 +176,11 @@ button:not(.primary):not(.block):not(.path-active):active { background-color: va
 .task-list { margin: 0; padding: 0 11px; list-style: none; }
 .task-row { padding: 10px 0; border-bottom: 1px solid var(--line); min-width: 0; }
 .task-row:last-child { border-bottom: 0; }
+.trash-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.trash-task { min-width: 0; overflow-wrap: anywhere; }
+.trash-task .task-meta { margin-top: 3px; padding-left: 0; }
+.trash-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.trash-error { padding: 10px 11px 0; }
 .task-main { min-width: 0; display: flex; gap: 5px; align-items: flex-start; }
 .check-control {
   border: 0; background: transparent; display: grid; place-items: center; width: 26px;
@@ -268,6 +273,9 @@ input[type="checkbox"] { accent-color: var(--primary); cursor: pointer; }
 textarea { resize: vertical; line-height: 1.45; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .dialog-actions { display: flex; justify-content: flex-end; align-items: center; gap: 7px; }
+.delete-task-description { color: var(--muted); overflow-wrap: anywhere; }
+.delete-task-description strong { color: var(--ink); }
+.dialog-actions .delete-confirm { margin-right: 0; border-color: currentColor; }
 .danger { color: var(--danger); margin-right: auto; }.form-error { color: var(--danger); font-size: .875rem; }
 .category-create { justify-self: start; margin-top: -6px; }
 .category-creator { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunken); }
@@ -291,9 +299,11 @@ textarea { resize: vertical; line-height: 1.45; }
 @media (max-width: 640px) {
   .shell { display: block; }
   .top { padding-inline: 14px; min-height: 56px; }
+  .workspace-name { display: none; }
   .top .icon-btn, .top .small-btn { min-height: 44px; }.top .icon-btn { min-width: 44px; }
   .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 5px 10px; }
-  .sidebar nav, .categories { display: flex; overflow-x: auto; gap: 2px; }
+  .sidebar nav { grid-template-columns: minmax(0, 1fr) auto; }
+  .planner-links, .categories { display: flex; overflow-x: auto; gap: 2px; }
   .sidebar nav button, .categories button { width: max-content; min-height: 44px; flex: none; white-space: nowrap; }
   .categories { margin-top: 3px; padding-top: 4px; }
   .sidebar .nav-label, .device-label { display: none; }
@@ -302,6 +312,7 @@ textarea { resize: vertical; line-height: 1.45; }
   .heading h1 { font-size: 1.48rem; }
   .heading-actions { gap: 3px; }.stepper { gap: 1px; }.stepper .icon-btn { min-width: 36px; min-height: 44px; }
   .heading-actions .primary { min-height: 44px; padding-inline: 7px; gap: 3px; }
+  .trash-actions button { min-height: 44px; }
   .goal-path { padding: 8px; gap: 3px; }.goal-path > svg { width: 11px; }
   .path-item { padding-inline: 5px; }.path-item strong { font-size: .8125rem; }
   .week-strip { width: 100%; display: grid; grid-template-columns: repeat(7, 1fr); }

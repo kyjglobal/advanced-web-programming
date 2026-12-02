@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Editor from "./editor";
 import Icon from "./icons";
-import { DayBoard, MonthGrid, TaskRow, Timeline } from "./planner-views";
+import { DayBoard, MonthGrid, TaskRow, Timeline, Trash } from "./planner-views";
 import {
   CATEGORY_TONES, STORAGE_KEY, WEEKDAYS, compactDate, dateKey, duration,
   examplePlan, fromKey, minutesAt, readPlan, shiftDate, weekStart,
@@ -14,6 +14,10 @@ const views = [
   ["year", "target", "연간 목표"],
   ["review", "review", "주간 회고"],
 ];
+
+function blocksOverlap(first, second) {
+  return first.day === second.day && first.start < second.end && first.end > second.start;
+}
 
 export default function Planner() {
   const [today] = useState(() => dateKey(new Date()));
@@ -59,9 +63,14 @@ export default function Planner() {
   const nextDay = shiftDate(day, 1);
   const nextKey = dateKey(nextDay);
   const tomorrow = dateKey(shiftDate(fromKey(today), 1));
-  const visibleTasks = filter ? tasks.filter((task) => task.category === filter) : tasks;
-  const filteredBlocks = filter ? blocks.filter((block) => visibleTasks.some((task) => task.id === block.task)) : blocks;
-  const dayBlocks = filteredBlocks.filter((block) => block.day === selected).sort((a, b) => a.start.localeCompare(b.start));
+  const activeTasks = tasks.filter((task) => !task.canceled);
+  const trashedTasks = tasks.filter((task) => task.canceled);
+  const trashedIds = new Set(trashedTasks.map((task) => task.id));
+  const visibleTasks = filter ? activeTasks.filter((task) => task.category === filter) : activeTasks;
+  const activeBlocks = blocks.filter((block) => !trashedIds.has(block.task));
+  const filteredBlocks = filter ? activeBlocks.filter((block) => visibleTasks.some((task) => task.id === block.task)) : activeBlocks;
+  const dayBlocks = filteredBlocks.filter((block) => block.day === selected)
+    .sort((a, b) => a.start.localeCompare(b.start));
   const monthGoals = goals.filter((goal) => goal.date.startsWith(selected.slice(0, 7)));
   const roots = goals.filter((goal) => !goal.parent && goal.date.startsWith(String(year)));
 
@@ -73,14 +82,14 @@ export default function Planner() {
     const scheduledIds = new Set(filteredBlocks.filter((block) => block.day === key).map((block) => block.task));
     return visibleTasks.filter((task) => task.day === key || task.due === key || scheduledIds.has(task.id) ||
       (includeInbox && key === today && (
-        (!task.day && !task.due && !blocks.some((block) => block.task === task.id)) ||
+        (!task.day && !task.due && !activeBlocks.some((block) => block.task === task.id)) ||
         (!task.done && task.due && task.due < today)
       )));
   }
 
   function minutesFor(items, key) {
     return items.reduce((total, task) => {
-      const assigned = blocks.filter((block) => block.task === task.id);
+      const assigned = activeBlocks.filter((block) => block.task === task.id);
       if (!assigned.length) return total + (task.day === key ? task.minutes || 0 : 0);
       return total + assigned.filter((block) => block.day === key)
         .reduce((minutes, block) => minutes + minutesAt(block.end) - minutesAt(block.start), 0);
@@ -108,6 +117,7 @@ export default function Planner() {
   }
 
   function selectView(view) {
+    setError("");
     if (view === "day") setSelected(today);
     setMode(view);
   }
@@ -124,12 +134,12 @@ export default function Planner() {
 
   function toggleTask(id) {
     setData((current) => ({...current, tasks: current.tasks.map((task) =>
-      task.id === id ? {...task, done: !task.done} : task)}));
+      task.id === id && !task.canceled ? {...task, done: !task.done} : task)}));
   }
 
   function toggleSubtask(taskId, subtaskId) {
     setData((current) => ({...current, tasks: current.tasks.map((task) =>
-      task.id !== taskId ? task : {...task, subtasks: task.subtasks.map((subtask) =>
+      task.id !== taskId || task.canceled ? task : {...task, subtasks: task.subtasks.map((subtask) =>
         subtask.id === subtaskId ? {...subtask, done: !subtask.done} : subtask)})}));
   }
 
@@ -144,6 +154,19 @@ export default function Planner() {
 
   function submit(event) {
     event.preventDefault();
+    if (form.kind === "deleteTask") {
+      const id = form.id;
+      setData((current) => {
+        if (!current.tasks.some((task) => task.id === id && task.canceled)) return current;
+        return {
+          ...current,
+          tasks: current.tasks.filter((task) => task.id !== id),
+          blocks: current.blocks.filter((block) => block.task !== id),
+        };
+      });
+      setForm(null);
+      return;
+    }
     const fields = new FormData(event.currentTarget);
     const id = form.id ?? crypto.randomUUID();
     const title = String(fields.get("title") ?? "").trim();
@@ -172,10 +195,11 @@ export default function Planner() {
     } else {
       const start = fields.get("start"), end = fields.get("end"), blockDay = fields.get("day");
       if (start >= end) return setError("종료 시각은 시작 시각보다 늦어야 합니다.");
-      if (blocks.some((block) => block.id !== form.id && block.day === blockDay && block.start < end && block.end > start)) {
+      const block = {id, task: fields.get("task"), day: blockDay, start, end};
+      if (trashedIds.has(block.task)) return setError("휴지통에서 복원한 뒤 시간을 배정할 수 있습니다.");
+      if (activeBlocks.some((item) => item.id !== form.id && blocksOverlap(item, block))) {
         return setError("이 시간에 이미 배정된 일정이 있습니다.");
       }
-      const block = {id, task: fields.get("task"), day: blockDay, start, end};
       setData((current) => ({...current, blocks: form.id ?
         current.blocks.map((item) => item.id === id ? block : item) : [...current.blocks, block]}));
       if (filter && tasks.find((task) => task.id === block.task)?.category !== filter) setFilter("");
@@ -190,8 +214,19 @@ export default function Planner() {
     setForm(null);
   }
 
+  function setTaskCanceled(id, canceled) {
+    if (!canceled && blocks.some((block) => block.task === id &&
+      activeBlocks.some((active) => blocksOverlap(block, active)))) {
+      return setError("기존 시간 배정이 다른 일정과 겹칩니다. 겹치는 일정을 옮기거나 시간 배정을 삭제한 뒤 복원해 주세요.");
+    }
+    setData((current) => ({...current, tasks: current.tasks.map((task) =>
+      task.id === id ? {...task, canceled} : task)}));
+    setError("");
+    setForm(null);
+  }
+
   function goalCard(goal, child = false) {
-    const related = tasks.filter((task) => task.goal === goal.id || goals.some((item) => item.parent === goal.id && item.id === task.goal));
+    const related = activeTasks.filter((task) => task.goal === goal.id || goals.some((item) => item.parent === goal.id && item.id === task.goal));
     const complete = related.filter((task) => task.done).length;
     return <article key={goal.id} className={"goal-card panel" + (child ? " child" : "")}>
       <span className="goal-icon" data-tone={goal.tone}><Icon name="target" size={21}/></span>
@@ -215,14 +250,14 @@ export default function Planner() {
     (week[0].getFullYear() === weekEndYear ? "" : weekEndYear + "년 ") + compactDate(week[6]);
   const title = mode === "day" ? (selected === today ? "오늘의 계획" : "일간 계획") :
     mode === "month" ? (month + 1) + "월 계획" : mode === "year" ? "연간 목표" :
-      mode === "week" ? "주간 계획" : "주간 회고";
+      mode === "week" ? "주간 계획" : mode === "review" ? "주간 회고" : "휴지통";
   const dateLine = mode === "day" ? year + "년 " + compactDate(day) + " " + WEEKDAYS[day.getDay()] + "요일" :
     mode === "week" || mode === "review" ? range : year + "년";
   const categoryLabel = categories.find((category) => category.id === filter)?.name;
   return <div className="shell" data-theme={theme}>
     <header className="top">
-      <button className="brand" onClick={() => selectView("day")} aria-label="결 오늘 화면">
-        <span className="brand-icon"><Icon name="logo" size={21}/></span><strong>결</strong>
+      <button className="brand" onClick={() => selectView("day")} aria-label="계획해요 오늘 화면">
+        <span className="brand-icon"><Icon name="logo" size={21}/></span><strong>계획해요</strong>
       </button>
       <span className="workspace-name">나의 플래너</span>
       <div className="top-actions">
@@ -234,33 +269,41 @@ export default function Planner() {
     <aside className="sidebar">
       <h2 className="nav-label">계획</h2>
       <nav aria-label="플래너 화면">
-        {views.map(([id, icon, label]) => <button key={id} aria-current={mode === id ? "page" : undefined}
-          onClick={() => selectView(id)}><Icon name={icon} size={19}/><span>{label}</span></button>)}
+        <div className="planner-links">
+          {views.map(([id, icon, label]) => <button key={id} aria-current={mode === id ? "page" : undefined}
+            onClick={() => selectView(id)}><Icon name={icon} size={19}/><span>{label}</span></button>)}
+        </div>
+        <button aria-current={mode === "trash" ? "page" : undefined} onClick={() => selectView("trash")}>
+          <Icon name="trash" size={19}/><span>휴지통</span>
+        </button>
       </nav>
-      <div className="categories">
+      {mode !== "trash" && <div className="categories">
         <h2 className="nav-label">카테고리</h2>
         <button aria-pressed={filter === ""} onClick={() => setFilter("")}><Icon name="tag" size={17}/>전체</button>
         {categories.map((category) => <button key={category.id} aria-pressed={filter === category.id}
           onClick={() => setFilter(filter === category.id ? "" : category.id)}>
           <span className="category-icon" data-tone={category.tone}><Icon name={category.icon ?? "tag"} size={15}/></span>{category.name}
         </button>)}
-      </div>
+      </div>}
       <p className="device-label">이 브라우저에 저장됩니다.</p>
     </aside>
     <main className="page">
       <div className="heading">
-        <div><p className="date-line">{dateLine}</p><h1>{title}</h1></div>
-        <div className="heading-actions">
+        <div>{mode !== "trash" && <p className="date-line">{dateLine}</p>}<h1>{title}</h1></div>
+        {mode !== "trash" && <div className="heading-actions">
           <div className="stepper">
             <button className="icon-btn outline" aria-label="이전 기간" onClick={() => move(-1)}><Icon name="left" size={18}/></button>
             <button className="icon-btn outline" aria-label="다음 기간" onClick={() => move(1)}><Icon name="right" size={18}/></button>
           </div>
           {mode !== "review" && <button className="primary" onClick={() => open(mode === "day" || mode === "week" ? "task" : "goal", {category: filter})}>
             <Icon name="plus" size={18}/>{mode === "day" || mode === "week" ? "할 일 추가" : "목표 추가"}</button>}
-        </div>
+        </div>}
       </div>
-      {categoryLabel && mode !== "year" && <div className="filter-line">카테고리 <span className="tag" data-tone={categories.find((category) => category.id === filter)?.tone}>{categoryLabel}</span>
+      {categoryLabel && mode !== "year" && mode !== "trash" && <div className="filter-line">카테고리 <span className="tag" data-tone={categories.find((category) => category.id === filter)?.tone}>{categoryLabel}</span>
         <button className="text-btn" onClick={() => setFilter("")}>필터 해제</button></div>}
+
+      {mode === "trash" && <Trash tasks={trashedTasks} categoryFor={categoryFor} error={error}
+        onRestore={(id) => setTaskCanceled(id, false)} onDelete={(task) => open("deleteTask", {id: task.id, title: task.title})}/>}
 
       {mode === "day" && <>
         {linkedGoal && <section className="goal-path panel" aria-label="연결된 목표">
@@ -287,7 +330,7 @@ export default function Planner() {
           <DayBoard date={day} items={dayItems} minutes={plannedMinutes} today={today} tomorrow={tomorrow} open={open}>{renderRows(dayItems, selected)}</DayBoard>
           <DayBoard date={nextDay} items={nextItems} minutes={minutesFor(nextItems, nextKey)} today={today} tomorrow={tomorrow} open={open}>
             {renderRows(nextItems, nextKey)}</DayBoard>
-          <Timeline key={selected} blocks={dayBlocks} tasks={tasks} categoryFor={categoryFor} open={open} selected={selected} today={today}/>
+          <Timeline key={selected} blocks={dayBlocks} tasks={activeTasks} categoryFor={categoryFor} open={open} selected={selected} today={today}/>
         </div>
       </>}
 
@@ -319,8 +362,9 @@ export default function Planner() {
           <small>입력 내용은 자동으로 저장됩니다.</small></section>
       </div>}
     </main>
-    {form && <Editor form={{...form, category: form.category ?? filter}} tasks={tasks} goals={goals} categories={categories}
+    {form && <Editor form={{...form, category: form.category ?? filter}} tasks={activeTasks} goals={goals} categories={categories}
       selected={selected} mode={mode} monthEnd={dateKey(monthLast)} year={year} onSubmit={submit}
-      onClose={() => setForm(null)} onDeleteBlock={removeBlock} onCreateCategory={createCategory} error={error}/>}
+      onClose={() => setForm(null)} onDeleteBlock={removeBlock} onTrashTask={(id) => setTaskCanceled(id, true)}
+      onCreateCategory={createCategory} error={error}/>}
   </div>;
 }
