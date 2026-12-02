@@ -99,7 +99,7 @@ export function MonthGrid({monthCells, today, month, itemsFor, selectDay, catego
   </section>;
 }
 
-export function Trash({tasks, categoryFor, error, onRestore, onDelete}) {
+export function Trash({tasks, filtered, categoryFor, error, onRestore, onDelete}) {
   return <section className="panel" aria-label="휴지통에 있는 일정">
     {error && <p className="form-error trash-error" role="alert">{error}</p>}
     {tasks.length ? <ul className="task-list">{tasks.map((task) => {
@@ -118,6 +118,6 @@ export function Trash({tasks, categoryFor, error, onRestore, onDelete}) {
           <button type="button" className="danger" aria-label={task.title + " 영구 삭제"} onClick={() => onDelete(task)}>영구 삭제</button>
         </div>
       </li>;
-    })}</ul> : <p className="empty"><Icon name="trash" size={22}/>휴지통이 비어 있습니다.</p>}
+    })}</ul> : <p className="empty"><Icon name="trash" size={22}/>{filtered ? "이 카테고리에 속한 일정이 없습니다." : "휴지통이 비어 있습니다."}</p>}
   </section>;
 }

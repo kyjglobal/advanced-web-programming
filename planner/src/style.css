@@ -128,6 +128,9 @@ button:not(.primary):not(.block):not(.path-active):active { background-color: va
 .sidebar nav button[aria-current="page"] { color: var(--primary-text); }
 .categories { border-top: 1px solid var(--line); margin-top: 22px; padding-top: 17px; overflow: auto; }
 .categories button[aria-pressed="true"] { color: var(--primary-text); background-color: var(--primary-soft); }
+.category-row { display: flex; min-width: 0; gap: 2px; }
+.category-row > button:first-child { flex: 1; min-width: 0; }
+.categories .category-edit { width: 32px; flex: none; justify-content: center; padding-inline: 0; }
 .category-icon, .goal-icon {
   display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px;
   color: var(--tone-ink, var(--primary-text)); background: var(--tone-bg, var(--primary-soft)); flex: none;
@@ -305,6 +308,8 @@ textarea { resize: vertical; line-height: 1.45; }
   .sidebar nav { grid-template-columns: minmax(0, 1fr) auto; }
   .planner-links, .categories { display: flex; overflow-x: auto; gap: 2px; }
   .sidebar nav button, .categories button { width: max-content; min-height: 44px; flex: none; white-space: nowrap; }
+  .category-row { flex: none; }
+  .categories .category-edit { width: 44px; }
   .categories { margin-top: 3px; padding-top: 4px; }
   .sidebar .nav-label, .device-label { display: none; }
   .page { padding: 19px 12px 30px; }

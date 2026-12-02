@@ -16,6 +16,13 @@ function Select({ fieldRef, children, ...props }) {
   </span>;
 }
 
+function CategorySwatches({ tone, onChange }) {
+  return <div className="swatches" role="group" aria-label="카테고리 색상">
+    {categoryTones.map(([value, label]) => <button key={value} type="button" className={"swatch " + value}
+      aria-label={label} aria-pressed={value === tone} title={label} onClick={() => onChange(value)}/>)}
+  </div>;
+}
+
 function CategoryField({ categories, initialCategory, onCreateCategory }) {
   const [selected, setSelected] = useState(initialCategory);
   const [expanded, setExpanded] = useState(false);
@@ -84,19 +91,7 @@ function CategoryField({ categories, initialCategory, onCreateCategory }) {
               }}
             />
           </label>
-          <div className="swatches" role="group" aria-label="카테고리 색상">
-            {categoryTones.map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                className={"swatch " + value}
-                aria-label={label}
-                aria-pressed={value === tone}
-                title={label}
-                onClick={() => setTone(value)}
-              />
-            ))}
-          </div>
+          <CategorySwatches tone={tone} onChange={setTone}/>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="dialog-actions">
             <button type="button" className="small-btn" onClick={() => {
@@ -114,13 +109,15 @@ function CategoryField({ categories, initialCategory, onCreateCategory }) {
 function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd, year, onSubmit, onClose, onDeleteBlock, onTrashTask, onCreateCategory, error }) {
   const dialog = useRef(null);
   const task = form.kind === "task" ? tasks.find(item => item.id === form.id) : undefined;
+  const category = form.kind === "category" ? categories.find(item => item.id === form.id) : undefined;
+  const [categoryTone, setCategoryTone] = useState(category?.tone ?? "blue");
   const isBlock = form.kind === "block";
   const isDelete = form.kind === "deleteTask";
   const heading = isBlock
     ? (form.id ? "시간 블록 수정" : "시간 배정")
     : form.kind === "task"
       ? (form.id ? "할 일 수정" : "할 일 추가")
-      : isDelete ? "일정 영구 삭제" : "목표 추가";
+      : isDelete ? "일정 영구 삭제" : category ? "카테고리 수정" : "목표 추가";
 
   useEffect(() => {
     const element = dialog.current;
@@ -153,12 +150,20 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
         {isDelete && <p id="delete-task-description" className="delete-task-description">
           <strong>‘{form.title}’</strong> 및 연결된 시간 배정을 영구 삭제할까요? 삭제 후에는 복원할 수 없습니다.
         </p>}
-        {!isBlock && !isDelete && (
+        {(form.kind === "task" || form.kind === "goal") && (
           <label>
             {form.kind === "task" ? "할 일 이름" : "목표 이름"}
             <input data-initial-focus name="title" required maxLength={80} defaultValue={task?.title ?? ""} />
           </label>
         )}
+        {category && <>
+          <label>
+            카테고리 이름
+            <input data-initial-focus name="title" required maxLength={30} defaultValue={category.name}/>
+          </label>
+          <input type="hidden" name="tone" value={categoryTone}/>
+          <CategorySwatches tone={categoryTone} onChange={setCategoryTone}/>
+        </>}
         {form.kind === "task" && (
           <>
             <div className="form-grid">

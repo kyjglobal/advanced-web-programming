@@ -19,6 +19,11 @@ function blocksOverlap(first, second) {
   return first.day === second.day && first.start < second.end && first.end > second.start;
 }
 
+function categoryNameTaken(categories, name, exceptId) {
+  const normalized = name.toLocaleLowerCase();
+  return categories.some((category) => category.id !== exceptId && category.name.toLocaleLowerCase() === normalized);
+}
+
 export default function Planner() {
   const [today] = useState(() => dateKey(new Date()));
   const [selected, setSelected] = useState(today);
@@ -111,6 +116,11 @@ export default function Planner() {
     setForm({kind, ...fields});
   }
 
+  function closeEditor() {
+    setForm(null);
+    setError("");
+  }
+
   function selectDay(key) {
     setSelected(key);
     setMode("day");
@@ -120,6 +130,11 @@ export default function Planner() {
     setError("");
     if (view === "day") setSelected(today);
     setMode(view);
+  }
+
+  function selectCategory(id) {
+    setFilter(id);
+    setError("");
   }
 
   function move(step) {
@@ -145,8 +160,7 @@ export default function Planner() {
 
   function createCategory(value, tone) {
     const name = value.trim();
-    if (!name || !CATEGORY_TONES.includes(tone) || categories.some((category) =>
-      category.name.toLocaleLowerCase() === name.toLocaleLowerCase())) return "";
+    if (!name || !CATEGORY_TONES.includes(tone) || categoryNameTaken(categories, name)) return "";
     const id = crypto.randomUUID();
     setData((current) => ({...current, categories: [...current.categories, { id, name, tone, icon: "tag" }]}));
     return id;
@@ -170,6 +184,16 @@ export default function Planner() {
     const fields = new FormData(event.currentTarget);
     const id = form.id ?? crypto.randomUUID();
     const title = String(fields.get("title") ?? "").trim();
+    if (form.kind === "category") {
+      const tone = fields.get("tone");
+      if (!title) return setError("카테고리 이름을 입력해 주세요.");
+      if (categoryNameTaken(categories, title, id)) return setError("이미 사용 중인 이름입니다.");
+      if (!CATEGORY_TONES.includes(tone)) return setError("카테고리 색상을 선택해 주세요.");
+      setData((current) => ({...current, categories: current.categories.map((category) =>
+        category.id === id ? {...category, name: title, tone} : category)}));
+      closeEditor();
+      return;
+    }
     if (form.kind !== "block" && !title) return setError("이름을 입력해 주세요.");
 
     if (form.kind === "task") {
@@ -277,14 +301,17 @@ export default function Planner() {
           <Icon name="trash" size={19}/><span>휴지통</span>
         </button>
       </nav>
-      {mode !== "trash" && <div className="categories">
+      <div className="categories">
         <h2 className="nav-label">카테고리</h2>
-        <button aria-pressed={filter === ""} onClick={() => setFilter("")}><Icon name="tag" size={17}/>전체</button>
-        {categories.map((category) => <button key={category.id} aria-pressed={filter === category.id}
-          onClick={() => setFilter(filter === category.id ? "" : category.id)}>
-          <span className="category-icon" data-tone={category.tone}><Icon name={category.icon ?? "tag"} size={15}/></span>{category.name}
-        </button>)}
-      </div>}
+        <button aria-pressed={filter === ""} onClick={() => selectCategory("")}><Icon name="tag" size={17}/>전체</button>
+        {categories.map((category) => <div key={category.id} className="category-row">
+          <button aria-pressed={filter === category.id} onClick={() => selectCategory(filter === category.id ? "" : category.id)}>
+            <span className="category-icon" data-tone={category.tone}><Icon name={category.icon ?? "tag"} size={15}/></span>{category.name}
+          </button>
+          <button className="category-edit" aria-label={category.name + " 카테고리 수정"} title="카테고리 수정"
+            onClick={() => open("category", {id: category.id})}><Icon name="edit" size={16}/></button>
+        </div>)}
+      </div>
       <p className="device-label">이 브라우저에 저장됩니다.</p>
     </aside>
     <main className="page">
@@ -299,10 +326,11 @@ export default function Planner() {
             <Icon name="plus" size={18}/>{mode === "day" || mode === "week" ? "할 일 추가" : "목표 추가"}</button>}
         </div>}
       </div>
-      {categoryLabel && mode !== "year" && mode !== "trash" && <div className="filter-line">카테고리 <span className="tag" data-tone={categories.find((category) => category.id === filter)?.tone}>{categoryLabel}</span>
-        <button className="text-btn" onClick={() => setFilter("")}>필터 해제</button></div>}
+      {categoryLabel && mode !== "year" && <div className="filter-line">카테고리 <span className="tag" data-tone={categories.find((category) => category.id === filter)?.tone}>{categoryLabel}</span>
+        <button className="text-btn" onClick={() => selectCategory("")}>필터 해제</button></div>}
 
-      {mode === "trash" && <Trash tasks={trashedTasks} categoryFor={categoryFor} error={error}
+      {mode === "trash" && <Trash tasks={filter ? trashedTasks.filter((task) => task.category === filter) : trashedTasks}
+        filtered={Boolean(filter)} categoryFor={categoryFor} error={form ? "" : error}
         onRestore={(id) => setTaskCanceled(id, false)} onDelete={(task) => open("deleteTask", {id: task.id, title: task.title})}/>}
 
       {mode === "day" && <>
@@ -364,7 +392,7 @@ export default function Planner() {
     </main>
     {form && <Editor form={{...form, category: form.category ?? filter}} tasks={activeTasks} goals={goals} categories={categories}
       selected={selected} mode={mode} monthEnd={dateKey(monthLast)} year={year} onSubmit={submit}
-      onClose={() => setForm(null)} onDeleteBlock={removeBlock} onTrashTask={(id) => setTaskCanceled(id, true)}
+      onClose={closeEditor} onDeleteBlock={removeBlock} onTrashTask={(id) => setTaskCanceled(id, true)}
       onCreateCategory={createCategory} error={error}/>}
   </div>;
 }
