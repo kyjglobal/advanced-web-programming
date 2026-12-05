@@ -1,6 +1,18 @@
 export const STORAGE_KEY = "gyeol-planner-v1";
 export const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 export const CATEGORY_TONES = ["blue", "green", "orange", "violet", "gray"];
+export const CATEGORY_ICONS = {
+  tag: "태그",
+  briefcase: "가방",
+  activity: "활동",
+  home: "집",
+  journal: "노트",
+  calendar: "달력",
+  target: "목표",
+  clock: "시계",
+};
+export const categoryIcon = (icon) => Object.hasOwn(CATEGORY_ICONS, icon) ? icon : "tag";
+
 export const DEFAULT_CATEGORIES = [
   { id: "work", name: "업무", tone: "blue", icon: "briefcase" },
   { id: "fitness", name: "운동", tone: "green", icon: "activity" },
@@ -36,6 +48,7 @@ export function examplePlan(key) {
   const monthEnd = dateKey(new Date(year, date.getMonth() + 1, 0, 12));
   return {
     categories: DEFAULT_CATEGORIES,
+    routines: [],
     goals: [
       { id: "g1", title: "10km 완주하기", date: year + "-12-31", parent: "", tone: "green" },
       { id: "g2", title: "5km 연속 달리기", date: monthEnd, parent: "g1", tone: "green" },
@@ -85,6 +98,7 @@ export function readPlan(raw, today) {
   return {
     ...plan,
     categories: Array.isArray(saved.categories) ? saved.categories : DEFAULT_CATEGORIES,
+    routines: Array.isArray(saved.routines) ? saved.routines : [],
     journal: {
       daily: readJournalEntries(journal?.daily),
       weekly: readJournalEntries(journal?.weekly, readJournalEntries(reviews)),

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Icon from "./icons";
+import { CATEGORY_ICONS, categoryIcon } from "./planner-data";
+import { ROUTINE_FREQUENCIES } from "./routine-data";
 
 const categoryTones = [
   ["blue", "파란색"],
@@ -35,11 +37,24 @@ function Select({ fieldRef, children, ...props }) {
   </span>;
 }
 
-function CategorySwatches({ tone, onChange }) {
-  return <div className="swatches" role="group" aria-label="카테고리 색상">
-    {categoryTones.map(([value, label]) => <button key={value} type="button" className={"swatch " + value}
-      aria-label={label} aria-pressed={value === tone} title={label} onClick={() => onChange(value)}/>)}
-  </div>;
+function CategoryAppearance({ tone, icon, onToneChange, onIconChange }) {
+  return <>
+    <div className="category-option">
+      <span>색상</span>
+      <div className="swatches" role="group" aria-label="카테고리 색상">
+        {categoryTones.map(([value, label]) => <button key={value} type="button" className={"swatch " + value}
+          aria-label={label} aria-pressed={value === tone} title={label} onClick={() => onToneChange(value)}/>)}
+      </div>
+    </div>
+    <div className="category-option">
+      <span>아이콘</span>
+      <div className="category-icon-options" role="group" aria-label="카테고리 아이콘" data-tone={tone}>
+        {Object.entries(CATEGORY_ICONS).map(([value, label]) => <button key={value} type="button"
+          className="category-icon-option" aria-label={label} aria-pressed={value === icon}
+          title={label} onClick={() => onIconChange(value)}><Icon name={value} size={19}/></button>)}
+      </div>
+    </div>
+  </>;
 }
 
 function CategoryField({ categories, initialCategory, onCreateCategory }) {
@@ -47,6 +62,7 @@ function CategoryField({ categories, initialCategory, onCreateCategory }) {
   const [expanded, setExpanded] = useState(false);
   const [name, setName] = useState("");
   const [tone, setTone] = useState("blue");
+  const [icon, setIcon] = useState("tag");
   const [error, setError] = useState("");
   const select = useRef(null);
   const addButton = useRef(null);
@@ -57,7 +73,7 @@ function CategoryField({ categories, initialCategory, onCreateCategory }) {
       setError("카테고리 이름을 입력해 주세요.");
       return;
     }
-    const id = onCreateCategory(trimmed, tone);
+    const id = onCreateCategory(trimmed, tone, icon);
     if (!id) {
       setError("이미 사용 중인 이름입니다.");
       return;
@@ -84,6 +100,7 @@ function CategoryField({ categories, initialCategory, onCreateCategory }) {
         onClick={() => {
           setName("");
           setTone("blue");
+          setIcon("tag");
           setError("");
           setExpanded(!expanded);
         }}
@@ -110,7 +127,7 @@ function CategoryField({ categories, initialCategory, onCreateCategory }) {
               }}
             />
           </label>
-          <CategorySwatches tone={tone} onChange={setTone}/>
+          <CategoryAppearance tone={tone} icon={icon} onToneChange={setTone} onIconChange={setIcon}/>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="dialog-actions">
             <button type="button" className="small-btn" onClick={() => {
@@ -129,15 +146,25 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
   const dialog = useRef(null);
   const task = form.kind === "task" ? tasks.find(item => item.id === form.id) : undefined;
   const goal = form.kind === "goal" ? goals.find(item => item.id === form.id) : undefined;
-  const category = form.kind === "category" ? categories.find(item => item.id === form.id) : undefined;
+  const isCategory = form.kind === "category";
+  const category = isCategory ? categories.find(item => item.id === form.id) : undefined;
   const [categoryTone, setCategoryTone] = useState(category?.tone ?? "blue");
+  const [selectedIcon, setSelectedIcon] = useState(() => categoryIcon(category?.icon));
+  const [repeat, setRepeat] = useState(form.routineFrequency ?? "");
+  const repeatHint = form.routineFrequency
+    ? (repeat === form.routineFrequency ? "내용 변경은 이 회차에 적용됩니다." : "반복 변경은 이 회차부터 적용됩니다.")
+    : {
+      weekly: "실행 예정일과 같은 요일에 반복됩니다.",
+      monthly: "같은 날짜에 반복되며, 해당 날짜가 없는 달에는 말일에 표시됩니다.",
+    }[repeat];
   const isBlock = form.kind === "block";
+  const isMoveToday = form.kind === "moveToday";
   const deletePrompt = deletePrompts[form.kind];
-  const heading = deletePrompt?.heading ?? (isBlock
+  const heading = isMoveToday ? "오늘 할 일로 옮기기" : deletePrompt?.heading ?? (isBlock
     ? (form.id ? "시간 블록 수정" : "시간 배정")
     : form.kind === "task"
       ? (form.id ? "할 일 수정" : "할 일 추가")
-      : category ? "카테고리 수정" : goal ? "목표 수정" : "목표 추가");
+      : isCategory ? (form.id ? "카테고리 수정" : "카테고리 추가") : goal ? "목표 수정" : "목표 추가");
 
   useEffect(() => {
     const element = dialog.current;
@@ -151,7 +178,7 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
       ref={dialog}
       className="dialog"
       aria-labelledby="planner-editor-title"
-      aria-describedby={deletePrompt ? "delete-description" : undefined}
+      aria-describedby={deletePrompt ? "delete-description" : isMoveToday ? "move-today-description" : undefined}
       onCancel={event => {
         event.preventDefault();
         onClose();
@@ -170,25 +197,55 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
         {deletePrompt && <p id="delete-description" className="delete-description">
           <strong>‘{form.title}’</strong>{deletePrompt.description}
         </p>}
+        {isMoveToday && <>
+          <div id="move-today-description" className="delete-description">
+            <p><strong>{form.title}</strong></p>
+            {!error && <p className="date-line">{form.message}</p>}
+          </div>
+          {form.blocks.map((block, index) => {
+            const originalTime = `${block.start}–${block.end}`;
+            return <div key={block.id} role="group" aria-label={`기존 ${originalTime} 배정 시간`}>
+              {form.blocks.length > 1 && <p className="date-line">기존 {originalTime}</p>}
+              <div className="form-grid">
+                <label>시작<input data-initial-focus={index === 0 ? "" : undefined}
+                  name={"start:" + block.id} type="time" required defaultValue={block.start}/></label>
+                <label>종료<input name={"end:" + block.id} type="time" required defaultValue={block.end}/></label>
+              </div>
+            </div>;
+          })}
+        </>}
         {(form.kind === "task" || form.kind === "goal") && (
           <label>
             {form.kind === "task" ? "할 일 이름" : "목표 이름"}
             <input data-initial-focus name="title" required maxLength={80} defaultValue={task?.title ?? goal?.title ?? ""} />
           </label>
         )}
-        {category && <>
+        {isCategory && <>
           <label>
             카테고리 이름
-            <input data-initial-focus name="title" required maxLength={30} defaultValue={category.name}/>
+            <input data-initial-focus name="title" required maxLength={30} defaultValue={category?.name ?? ""}/>
           </label>
           <input type="hidden" name="tone" value={categoryTone}/>
-          <CategorySwatches tone={categoryTone} onChange={setCategoryTone}/>
+          <input type="hidden" name="icon" value={selectedIcon}/>
+          <CategoryAppearance tone={categoryTone} icon={selectedIcon} onToneChange={setCategoryTone} onIconChange={setSelectedIcon}/>
         </>}
         {form.kind === "task" && (
           <>
             <div className="form-grid">
-              <label>실행 예정일<input name="day" type="date" defaultValue={task?.day ?? form.day ?? selected} /></label>
+              <label>실행 예정일<input name="day" type="date" required={Boolean(repeat)} defaultValue={task?.day ?? form.day ?? selected} /></label>
               <label>마감일<input name="due" type="date" defaultValue={task?.due ?? ""} /></label>
+            </div>
+            <div>
+              <label>
+                반복
+                <Select name="repeat" value={repeat} onChange={event => setRepeat(event.target.value)}
+                  aria-describedby={repeatHint ? "task-repeat-hint" : undefined}>
+                  <option value="">반복 안 함</option>
+                  {Object.entries(ROUTINE_FREQUENCIES).map(([frequency, label]) =>
+                    <option key={frequency} value={frequency}>{label}</option>)}
+                </Select>
+              </label>
+              {repeatHint && <small className="date-line" id="task-repeat-hint">{repeatHint}</small>}
             </div>
             <div className="form-grid">
               <label>
@@ -236,7 +293,10 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
               할 일
               <Select data-initial-focus name="task" required defaultValue={form.task ?? ""}>
                 <option value="" disabled>할 일 선택</option>
-                {tasks.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+                {tasks.map(item => <option key={item.id} value={item.id}>
+                  {item.title}{item.routineDate && item.day ? " · " + item.day : ""}
+                  {item.routineDate && item.day && item.routineDate !== item.day ? " (" + item.routineDate + " 회차)" : ""}
+                </option>)}
               </Select>
             </label>
             <label>날짜<input name="day" type="date" required defaultValue={form.day ?? selected} /></label>
@@ -252,7 +312,7 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
             {task ? "닫기" : "취소"}
           </button>
           <button type="submit" className={deletePrompt ? "danger delete-confirm" : "primary"}>
-            {deletePrompt ? "삭제" : "저장"}
+            {deletePrompt ? "삭제" : isMoveToday ? "옮기기" : "저장"}
           </button>
         </div>
       </form>

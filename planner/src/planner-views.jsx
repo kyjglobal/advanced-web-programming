@@ -3,24 +3,32 @@ import Icon from "./icons";
 import {
   WEEKDAYS, compactDate, dateKey, duration, fromKey, minutesAt, pad,
 } from "./planner-data";
+import { ROUTINE_FREQUENCIES } from "./routine-data";
 
 function readableTaskDate(key, today) {
   const year = key.slice(0, 4);
   return (year === today.slice(0, 4) ? "" : year + "년 ") + compactDate(fromKey(key));
 }
 
-export function TaskRow({task, category, selected, today, open, toggleTask, toggleSubtask, onTrash, showPlannedDate}) {
+export function TaskRow({
+  task, category, selected, today, open, toggleTask, toggleSubtask,
+  onTrash, onMoveToday, onPostpone, routineFrequency, showPlannedDate,
+}) {
   const overdue = !task.done && task.due < today;
+  const movedOccurrence = task.routineDate && task.day && task.routineDate !== task.day;
+  const taskLabel = movedOccurrence ? `${task.title} (${readableTaskDate(task.routineDate, today)} 회차)` : task.title;
   return <li className="task-row">
     <div className="task-main">
       <button className="check-control" type="button" role="checkbox" aria-checked={task.done}
-        aria-label={task.title + " 완료"} onClick={() => toggleTask(task.id)}>
+        aria-label={taskLabel + " 완료"} onClick={() => toggleTask(task.id)}>
         <span>{task.done && <Icon name="check" size={14}/>}</span>
       </button>
       <div className="task-text">
         <button className={"task-title" + (task.done ? " checked" : "")} onClick={() => open("task", {id: task.id})}>{task.title}</button>
         <div className="task-meta">
           {category && <span className="tag" data-tone={category.tone}>{category.name}</span>}
+          {routineFrequency && <span className="tag">{ROUTINE_FREQUENCIES[routineFrequency]}</span>}
+          {movedOccurrence && <span><time dateTime={task.routineDate}>{readableTaskDate(task.routineDate, today)}</time> 회차</span>}
           {showPlannedDate && task.day && <span>예정 <time dateTime={task.day}>{readableTaskDate(task.day, today)}</time></span>}
           {task.due && <span className={overdue ? "overdue" : ""}>
             {overdue ? "지남" : "마감"} {showPlannedDate ? readableTaskDate(task.due, today) : task.due.slice(5).replace("-", "/")}
@@ -28,9 +36,11 @@ export function TaskRow({task, category, selected, today, open, toggleTask, togg
         </div>
       </div>
       {task.minutes > 0 && <small className="estimate">{duration(task.minutes)}</small>}
-      <ActionMenu label={task.title + " 더보기"} items={[
+      <ActionMenu label={taskLabel + " 더보기"} items={[
         {label: "수정", icon: "edit", onSelect: () => open("task", {id: task.id})},
         {label: "시간 배정", icon: "clock", onSelect: () => open("block", {task: task.id, day: selected})},
+        ...(onMoveToday ? [{label: "오늘 할 일로 옮기기", icon: "sun", onSelect: onMoveToday}] : []),
+        ...(onPostpone ? [{label: "내일로 미루기", icon: "calendar", onSelect: onPostpone}] : []),
         {label: "일정 취소", icon: "trash", danger: true, onSelect: onTrash},
       ]}/>
     </div>
