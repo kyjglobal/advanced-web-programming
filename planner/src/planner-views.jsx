@@ -115,7 +115,7 @@ export function Trash({tasks, filtered, categoryFor, error, onRestore, onDelete}
         </div>
         <div className="trash-actions">
           <button type="button" className="small-btn" aria-label={task.title + " 복원"} onClick={() => onRestore(task.id)}>복원</button>
-          <button type="button" className="danger" aria-label={task.title + " 영구 삭제"} onClick={() => onDelete(task)}>영구 삭제</button>
+          <button type="button" className="danger" aria-label={task.title + " 삭제"} onClick={() => onDelete(task)}>삭제</button>
         </div>
       </li>;
     })}</ul> : <p className="empty"><Icon name="trash" size={22}/>{filtered ? "이 카테고리에 속한 일정이 없습니다." : "휴지통이 비어 있습니다."}</p>}

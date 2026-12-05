@@ -181,6 +181,17 @@ export default function Planner() {
       setForm(null);
       return;
     }
+    if (form.kind === "deleteCategory") {
+      const id = form.id;
+      setData((current) => ({
+        ...current,
+        categories: current.categories.filter((category) => category.id !== id),
+        tasks: current.tasks.map((task) => task.category === id ? {...task, category: ""} : task),
+      }));
+      setFilter((current) => current === id ? "" : current);
+      closeEditor();
+      return;
+    }
     const fields = new FormData(event.currentTarget);
     const id = form.id ?? crypto.randomUUID();
     const title = String(fields.get("title") ?? "").trim();
@@ -393,6 +404,7 @@ export default function Planner() {
     {form && <Editor form={{...form, category: form.category ?? filter}} tasks={activeTasks} goals={goals} categories={categories}
       selected={selected} mode={mode} monthEnd={dateKey(monthLast)} year={year} onSubmit={submit}
       onClose={closeEditor} onDeleteBlock={removeBlock} onTrashTask={(id) => setTaskCanceled(id, true)}
+      onDeleteCategory={(category) => open("deleteCategory", {id: category.id, title: category.name})}
       onCreateCategory={createCategory} error={error}/>}
   </div>;
 }

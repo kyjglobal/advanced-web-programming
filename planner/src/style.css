@@ -276,8 +276,8 @@ input[type="checkbox"] { accent-color: var(--primary); cursor: pointer; }
 textarea { resize: vertical; line-height: 1.45; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .dialog-actions { display: flex; justify-content: flex-end; align-items: center; gap: 7px; }
-.delete-task-description { color: var(--muted); overflow-wrap: anywhere; }
-.delete-task-description strong { color: var(--ink); }
+.delete-description { color: var(--muted); overflow-wrap: anywhere; }
+.delete-description strong { color: var(--ink); }
 .dialog-actions .delete-confirm { margin-right: 0; border-color: currentColor; }
 .danger { color: var(--danger); margin-right: auto; }.form-error { color: var(--danger); font-size: .875rem; }
 .category-create { justify-self: start; margin-top: -6px; }
