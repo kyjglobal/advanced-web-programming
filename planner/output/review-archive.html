@@ -1,0 +1,189 @@
+<div class="viz-dotted-background" id="review-archive-stage">
+  <section id="review-archive-preview" aria-label="계획해요 주간 회고 예시">
+    <header class="review-toolbar">
+      <div>
+        <p class="review-brand">계획해요</p>
+        <h1>주간 회고</h1>
+      </div>
+      <button class="review-toggle" type="button" aria-controls="review-archive-list">회고 작성으로</button>
+    </header>
+    <section id="review-archive-list" class="review-content" aria-labelledby="review-archive-heading">
+      <h2 id="review-archive-heading">회고 모아보기</h2>
+      <ul class="review-list">
+        <li><button type="button" data-week="0">
+          <span class="review-date">11월 30일 ~ 12월 6일</span>
+          <span class="review-excerpt">보고서 초안을 일찍 끝냈다. 다음 주에는 오전에 집중할 시간을 먼저 잡아 두자.</span>
+          <span class="review-arrow" aria-hidden="true">›</span>
+        </button></li>
+        <li><button type="button" data-week="1">
+          <span class="review-date">11월 23일 ~ 11월 29일</span>
+          <span class="review-excerpt">큰 과제를 작은 할 일로 나누니 시작하기 쉬웠다. 회의 준비에는 시간을 조금 더 남겨 두자.</span>
+          <span class="review-arrow" aria-hidden="true">›</span>
+        </button></li>
+        <li><button type="button" data-week="2">
+          <span class="review-date">11월 9일 ~ 11월 15일</span>
+          <span class="review-excerpt">미뤄 둔 강의 노트를 정리했다. 다음 주부터는 수업이 끝난 날에 짧게 복습하자.</span>
+          <span class="review-arrow" aria-hidden="true">›</span>
+        </button></li>
+      </ul>
+    </section>
+    <section class="review-content review-detail" hidden>
+      <p class="review-period" aria-live="polite"></p>
+      <h2><label for="review-archive-note">회고 메모</label></h2>
+      <textarea id="review-archive-note" rows="4"></textarea>
+    </section>
+  </section>
+</div>
+<style>
+  #review-archive-stage {
+    display: grid;
+    justify-items: center;
+    padding: clamp(10px, 2.5vw, 22px);
+  }
+  #review-archive-preview {
+    --review-canvas: light-dark(#ffffff, #282828);
+    --review-surface: light-dark(#fafafa, #202020);
+    --review-ink: light-dark(#262626, #fafafa);
+    --review-muted: light-dark(#5d5d5d, #bebebe);
+    --review-line: light-dark(#dedede, #474747);
+    --review-accent: light-dark(#0957c8, #7bc6ff);
+    --review-accent-bg: light-dark(#eff8ff, #142c51);
+    width: 100%;
+    max-width: 600px;
+    min-width: 0;
+    border: 1px solid var(--review-line);
+    border-radius: 12px;
+    background: var(--review-canvas);
+    color: var(--review-ink);
+    font-family: Pretendard, "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  #review-archive-preview [hidden] { display: none; }
+  #review-archive-preview p, #review-archive-preview h1, #review-archive-preview h2 { margin: 0; }
+  #review-archive-preview .review-toolbar {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--review-line);
+    background: var(--review-surface);
+    border-radius: 11px 11px 0 0;
+  }
+  #review-archive-preview .review-brand { color: var(--review-muted); font-size: 12px; }
+  #review-archive-preview h1 { font-size: 23px; font-weight: 700; line-height: 1.3; }
+  #review-archive-preview h2 { font-size: 17px; font-weight: 650; }
+  #review-archive-preview button, #review-archive-preview textarea { font: inherit; }
+  #review-archive-preview .review-toggle {
+    min-height: 38px;
+    padding: 6px 10px;
+    border: 1px solid var(--review-line);
+    border-radius: 7px;
+    color: var(--review-accent);
+    background: var(--review-canvas);
+  }
+  #review-archive-preview .review-toggle:hover { background: var(--review-accent-bg); }
+  #review-archive-preview .review-content { padding: 16px 18px; }
+  #review-archive-preview .review-list { list-style: none; padding: 0; margin: 9px 0 0; }
+  #review-archive-preview .review-list li + li { border-top: 1px solid var(--review-line); }
+  #review-archive-preview .review-list button {
+    width: 100%;
+    min-height: 56px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px 12px;
+    padding: 9px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--review-canvas);
+    color: var(--review-ink);
+    text-align: start;
+  }
+  #review-archive-preview .review-list button:hover { background: var(--review-surface); }
+  #review-archive-preview .review-date { font-weight: 650; }
+  #review-archive-preview .review-excerpt {
+    grid-column: 1;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    color: var(--review-muted);
+  }
+  #review-archive-preview .review-arrow {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    color: var(--review-muted);
+    font-size: 20px;
+  }
+  #review-archive-preview .review-period { margin-bottom: 5px; color: var(--review-muted); }
+  #review-archive-preview textarea {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    margin-top: 9px;
+    padding: 8px 10px;
+    resize: vertical;
+    border: 1px solid var(--review-line);
+    border-radius: 7px;
+    background: var(--review-surface);
+    color: var(--review-ink);
+  }
+  @media (pointer: coarse) {
+    #review-archive-preview .review-toggle { min-height: 44px; }
+    #review-archive-preview textarea { font-size: 16px; }
+  }
+</style>
+<script>
+  (() => {
+    const preview = document.getElementById("review-archive-preview");
+    const archive = preview.querySelector("#review-archive-list");
+    const detail = preview.querySelector(".review-detail");
+    const toggle = preview.querySelector(".review-toggle");
+    const period = detail.querySelector(".review-period");
+    const note = detail.querySelector("textarea");
+    const entries = Array.from(archive.querySelectorAll("[data-week]"));
+    const dates = entries.map((entry) => entry.querySelector(".review-date").textContent);
+    const notes = entries.map((entry) => entry.querySelector(".review-excerpt").textContent);
+    let selected = 0;
+
+    function render(openArchive, index) {
+      selected = index;
+      archive.hidden = !openArchive;
+      detail.hidden = openArchive;
+      toggle.textContent = openArchive ? "회고 작성으로" : "회고 모아보기";
+      period.textContent = dates[index];
+      note.value = notes[index];
+    }
+
+    function changeView(openArchive, index) {
+      render(openArchive, index);
+      window.openai?.setWidgetState?.({privateContent: {openArchive, index}})?.catch(() => {});
+    }
+
+    function restore(state) {
+      const saved = state?.privateContent;
+      const index = Number.isInteger(saved?.index) && saved.index >= 0 && saved.index < entries.length ? saved.index : 0;
+      render(saved?.openArchive !== false, index);
+    }
+
+    toggle.addEventListener("click", () => {
+      changeView(archive.hidden, selected);
+    });
+    entries.forEach((entry, index) => entry.addEventListener("click", () => {
+      changeView(false, index);
+      toggle.focus();
+    }));
+    note.addEventListener("input", () => {
+      notes[selected] = note.value;
+      entries[selected].querySelector(".review-excerpt").textContent = note.value;
+    });
+    window.addEventListener("openai:set_globals", (event) => {
+      if (event.detail?.globals?.widgetState) restore(event.detail.globals.widgetState);
+    });
+    restore(window.openai?.widgetState);
+  })();
+</script>

@@ -9,6 +9,25 @@ const categoryTones = [
   ["gray", "회색"],
 ];
 
+const deletePrompts = {
+  deleteTask: {
+    heading: "일정 삭제",
+    description: " 및 연결된 시간 배정을 삭제할까요? 삭제 후에는 복원할 수 없습니다.",
+  },
+  deleteCategory: {
+    heading: "카테고리 삭제",
+    description: " 카테고리를 삭제할까요? 연결된 일정은 카테고리 없이 유지됩니다.",
+  },
+  deleteGoal: {
+    heading: "목표 삭제",
+    description: " 목표를 삭제할까요? 직접 연결된 할 일은 목표 연결이 해제됩니다. 하위 목표가 있다면 독립 목표로 남습니다.",
+  },
+  deleteBlock: {
+    heading: "시간 배정 삭제",
+    description: " 시간 배정을 삭제할까요? 연결된 할 일은 목록에 남습니다.",
+  },
+};
+
 function Select({ fieldRef, children, ...props }) {
   return <span className="select-wrap">
     <select ref={fieldRef} {...props}>{children}</select>
@@ -106,20 +125,19 @@ function CategoryField({ categories, initialCategory, onCreateCategory }) {
   );
 }
 
-function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd, year, onSubmit, onClose, onDeleteBlock, onTrashTask, onCreateCategory, onDeleteCategory, error }) {
+function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd, year, onSubmit, onClose, onCreateCategory, error }) {
   const dialog = useRef(null);
   const task = form.kind === "task" ? tasks.find(item => item.id === form.id) : undefined;
+  const goal = form.kind === "goal" ? goals.find(item => item.id === form.id) : undefined;
   const category = form.kind === "category" ? categories.find(item => item.id === form.id) : undefined;
   const [categoryTone, setCategoryTone] = useState(category?.tone ?? "blue");
   const isBlock = form.kind === "block";
-  const isTaskDelete = form.kind === "deleteTask";
-  const isCategoryDelete = form.kind === "deleteCategory";
-  const isDelete = isTaskDelete || isCategoryDelete;
-  const heading = isBlock
+  const deletePrompt = deletePrompts[form.kind];
+  const heading = deletePrompt?.heading ?? (isBlock
     ? (form.id ? "시간 블록 수정" : "시간 배정")
     : form.kind === "task"
       ? (form.id ? "할 일 수정" : "할 일 추가")
-      : isTaskDelete ? "일정 삭제" : isCategoryDelete ? "카테고리 삭제" : category ? "카테고리 수정" : "목표 추가";
+      : category ? "카테고리 수정" : goal ? "목표 수정" : "목표 추가");
 
   useEffect(() => {
     const element = dialog.current;
@@ -133,7 +151,7 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
       ref={dialog}
       className="dialog"
       aria-labelledby="planner-editor-title"
-      aria-describedby={isDelete ? "delete-description" : undefined}
+      aria-describedby={deletePrompt ? "delete-description" : undefined}
       onCancel={event => {
         event.preventDefault();
         onClose();
@@ -149,15 +167,13 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
             <Icon name="close" size={20} />
           </button>
         </div>
-        {isDelete && <p id="delete-description" className="delete-description">
-          <strong>‘{form.title}’</strong>{isTaskDelete
-            ? " 및 연결된 시간 배정을 삭제할까요? 삭제 후에는 복원할 수 없습니다."
-            : " 카테고리를 삭제할까요? 연결된 일정은 카테고리 없이 유지됩니다."}
+        {deletePrompt && <p id="delete-description" className="delete-description">
+          <strong>‘{form.title}’</strong>{deletePrompt.description}
         </p>}
         {(form.kind === "task" || form.kind === "goal") && (
           <label>
             {form.kind === "task" ? "할 일 이름" : "목표 이름"}
-            <input data-initial-focus name="title" required maxLength={80} defaultValue={task?.title ?? ""} />
+            <input data-initial-focus name="title" required maxLength={80} defaultValue={task?.title ?? goal?.title ?? ""} />
           </label>
         )}
         {category && <>
@@ -203,15 +219,15 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
           <>
             <label>
               목표 날짜
-              <input name="date" type="date" required defaultValue={mode === "year" && !form.parent ? year + "-12-31" : monthEnd} />
+              <input name="date" type="date" required defaultValue={goal?.date ?? (mode === "year" && !form.parent ? year + "-12-31" : monthEnd)} />
             </label>
-            <label>
+            {!goal && <label>
               상위 목표
               <Select name="parent" defaultValue={form.parent ?? ""}>
                 <option value="">선택 안 함</option>
                 {goals.filter(goal => !goal.parent).map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}
               </Select>
-            </label>
+            </label>}
           </>
         )}
         {isBlock && (
@@ -232,14 +248,11 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
         )}
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="dialog-actions">
-          {isBlock && form.id && <button type="button" className="danger" onClick={() => onDeleteBlock(form.id)}>시간 배정 삭제</button>}
-          {task && <button type="button" className="danger" onClick={() => onTrashTask(task.id)}>일정 취소</button>}
-          {category && <button type="button" className="danger" onClick={() => onDeleteCategory(category)}>카테고리 삭제</button>}
-          <button type="button" className="small-btn" onClick={onClose} data-initial-focus={isDelete ? "" : undefined}>
+          <button type="button" className="small-btn" onClick={onClose} data-initial-focus={deletePrompt ? "" : undefined}>
             {task ? "닫기" : "취소"}
           </button>
-          <button type="submit" className={isDelete ? "danger delete-confirm" : "primary"}>
-            {isDelete ? "삭제" : "저장"}
+          <button type="submit" className={deletePrompt ? "danger delete-confirm" : "primary"}>
+            {deletePrompt ? "삭제" : "저장"}
           </button>
         </div>
       </form>

@@ -30,10 +30,10 @@ const glyphs = {
       <path d="M16 3v4M8 3v4M3 10h18m-12 4v4m6-4v4" />
     </>
   ),
-  review: (
+  journal: (
     <>
-      <rect x="8" y="3" width="8" height="4" rx="1" />
-      <path d="M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2m-8 9 2.5 2.5L16 11" />
+      <rect x="5" y="3" width="15" height="18" rx="2" />
+      <path d="M9 3v18M3 8h2m-2 8h2m7-7h5m-5 4h4" />
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
@@ -48,6 +48,9 @@ const glyphs = {
   check: <path d="m5 12 4 4L19 6" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
   edit: <path d="m15 5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z" />,
+  more: <path d="M12 5h.01M12 12h.01M12 19h.01" strokeWidth="3" />,
+  grip: <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth="2.5" />,
+  restore: <path d="M4 11a8 8 0 1 1 2 6M4 5v6h6" />,
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v7m4-7v7" />,
   moon: <path d="M20.8 14.4A9 9 0 0 1 9.6 3.2a9 9 0 1 0 11.2 11.2Z" />,
   tag: (

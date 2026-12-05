@@ -15,6 +15,14 @@ export const weekStart = (date) => shiftDate(date, -((date.getDay() + 6) % 7));
 export const minutesAt = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 export const compactDate = (date) => (date.getMonth() + 1) + "월 " + date.getDate() + "일";
 
+export function weekRange(start) {
+  const end = shiftDate(start, 6);
+  const startYear = start.getFullYear();
+  const endYear = end.getFullYear();
+  const endPrefix = startYear === endYear ? "" : endYear + "년 ";
+  return `${startYear}년 ${compactDate(start)} – ${endPrefix}${compactDate(end)}`;
+}
+
 export function duration(minutes) {
   if (minutes < 60) return minutes + "분";
   const remaining = minutes % 60;
@@ -50,8 +58,13 @@ export function examplePlan(key) {
       { id: "b3", task: "t5", day: key, start: "12:30", end: "13:15" },
       { id: "b4", task: "t4", day: key, start: "15:00", end: "15:30" },
     ],
-    reviews: {},
+    journal: {daily: {}, weekly: {}, monthly: {}, yearly: {}},
   };
+}
+
+function readJournalEntries(entries, fallback = {}) {
+  if (!entries || typeof entries !== "object" || Array.isArray(entries)) return fallback;
+  return Object.fromEntries(Object.entries(entries).filter(([, value]) => typeof value === "string"));
 }
 
 export function readPlan(raw, today) {
@@ -61,6 +74,7 @@ export function readPlan(raw, today) {
     return examplePlan(today);
   }
 
+  const {journal, reviews, ...plan} = saved;
   const taskCategories = {
     "오늘 우선순위 정리": "work",
     "플래너 화면 스케치": "work",
@@ -69,9 +83,14 @@ export function readPlan(raw, today) {
     "장보기 목록 작성": "life",
   };
   return {
-    ...saved,
+    ...plan,
     categories: Array.isArray(saved.categories) ? saved.categories : DEFAULT_CATEGORIES,
-    reviews: saved.reviews ?? {},
+    journal: {
+      daily: readJournalEntries(journal?.daily),
+      weekly: readJournalEntries(journal?.weekly, readJournalEntries(reviews)),
+      monthly: readJournalEntries(journal?.monthly),
+      yearly: readJournalEntries(journal?.yearly),
+    },
     tasks: saved.tasks.map((task) => ({
       category: taskCategories[task.title] ?? "",
       minutes: 0,

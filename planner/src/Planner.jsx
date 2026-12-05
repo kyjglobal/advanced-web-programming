@@ -1,19 +1,14 @@
 import { useEffect, useState } from "react";
+import ActionMenu from "./action-menu";
 import Editor from "./editor";
 import Icon from "./icons";
-import { DayBoard, MonthGrid, TaskRow, Timeline, Trash } from "./planner-views";
+import Journal from "./journal";
+import SidebarNav from "./sidebar-nav";
+import { AllTasks, DayBoard, MonthGrid, TaskRow, Timeline, Trash } from "./planner-views";
 import {
   CATEGORY_TONES, STORAGE_KEY, WEEKDAYS, compactDate, dateKey, duration,
-  examplePlan, fromKey, minutesAt, readPlan, shiftDate, weekStart,
+  examplePlan, fromKey, minutesAt, readPlan, shiftDate, weekRange, weekStart,
 } from "./planner-data";
-
-const views = [
-  ["day", "sun", "일간 계획"],
-  ["week", "week", "주간 계획"],
-  ["month", "calendar", "월간 계획"],
-  ["year", "target", "연간 목표"],
-  ["review", "review", "주간 회고"],
-];
 
 function blocksOverlap(first, second) {
   return first.day === second.day && first.start < second.end && first.end > second.start;
@@ -45,7 +40,7 @@ export default function Planner() {
   const [filter, setFilter] = useState("");
   const [form, setForm] = useState(null);
   const [error, setError] = useState("");
-  const { tasks, goals, blocks, categories, reviews } = data;
+  const { tasks, goals, blocks, categories, journal } = data;
 
   useEffect(() => {
     try {
@@ -62,7 +57,6 @@ export default function Planner() {
   const monthStart = new Date(year, month, 1, 12);
   const monthLast = new Date(year, month + 1, 0, 12);
   const week = Array.from({length: 7}, (_, index) => shiftDate(weekStart(day), index));
-  const weekKey = dateKey(week[0]);
   const monthCells = Array.from({length: Math.ceil((monthStart.getDay() + monthLast.getDate()) / 7) * 7},
     (_, index) => shiftDate(monthStart, index - monthStart.getDay()));
   const nextDay = shiftDate(day, 1);
@@ -106,8 +100,6 @@ export default function Planner() {
   const preferredTask = dayItems.find((task) => task.goal && !task.done) ?? dayItems.find((task) => task.goal);
   const linkedGoal = goals.find((goal) => goal.id === preferredTask?.goal);
   const parentGoal = goals.find((goal) => goal.id === linkedGoal?.parent);
-  const weekTaskIds = mode === "review" ? new Set(week.flatMap((date) => itemsFor(dateKey(date)).map((task) => task.id))) : null;
-  const weekTasks = weekTaskIds ? visibleTasks.filter((task) => weekTaskIds.has(task.id)) : [];
   const completedToday = dayItems.filter((task) => task.done).length;
   const plannedMinutes = minutesFor(dayItems, selected);
 
@@ -128,8 +120,17 @@ export default function Planner() {
 
   function selectView(view) {
     setError("");
-    if (view === "day") setSelected(today);
+    if (view === "day" || (view === "review" && mode !== "review")) setSelected(today);
     setMode(view);
+  }
+
+  function saveJournalEntry(scope, key, value) {
+    setData((current) => {
+      const entries = {...current.journal[scope]};
+      if (value === "") delete entries[key];
+      else entries[key] = value;
+      return {...current, journal: {...current.journal, [scope]: entries}};
+    });
   }
 
   function selectCategory(id) {
@@ -192,6 +193,23 @@ export default function Planner() {
       closeEditor();
       return;
     }
+    if (form.kind === "deleteGoal") {
+      const id = form.id;
+      setData((current) => ({
+        ...current,
+        goals: current.goals.filter((goal) => goal.id !== id)
+          .map((goal) => goal.parent === id ? {...goal, parent: ""} : goal),
+        tasks: current.tasks.map((task) => task.goal === id ? {...task, goal: ""} : task),
+      }));
+      closeEditor();
+      return;
+    }
+    if (form.kind === "deleteBlock") {
+      const id = form.id;
+      setData((current) => ({...current, blocks: current.blocks.filter((block) => block.id !== id)}));
+      closeEditor();
+      return;
+    }
     const fields = new FormData(event.currentTarget);
     const id = form.id ?? crypto.randomUUID();
     const title = String(fields.get("title") ?? "").trim();
@@ -224,9 +242,14 @@ export default function Planner() {
       setData((current) => ({...current, tasks: existing ? current.tasks.map((item) => item.id === id ? task : item) : [...current.tasks, task]}));
       if (filter && filter !== task.category) setFilter("");
     } else if (form.kind === "goal") {
-      const parent = fields.get("parent");
-      const record = {id, title, parent, date: fields.get("date"), tone: goals.find((goal) => goal.id === parent)?.tone ?? "blue"};
-      setData((current) => ({...current, goals: [...current.goals, record]}));
+      const date = fields.get("date");
+      if (form.id) {
+        setData((current) => ({...current, goals: current.goals.map((goal) => goal.id === id ? {...goal, title, date} : goal)}));
+      } else {
+        const parent = fields.get("parent");
+        const record = {id, title, parent, date, tone: goals.find((goal) => goal.id === parent)?.tone ?? "blue"};
+        setData((current) => ({...current, goals: [...current.goals, record]}));
+      }
     } else {
       const start = fields.get("start"), end = fields.get("end"), blockDay = fields.get("day");
       if (start >= end) return setError("종료 시각은 시작 시각보다 늦어야 합니다.");
@@ -241,11 +264,6 @@ export default function Planner() {
       selectDay(blockDay);
     }
 
-    setForm(null);
-  }
-
-  function removeBlock(id) {
-    setData((current) => ({...current, blocks: current.blocks.filter((block) => block.id !== id)}));
     setForm(null);
   }
 
@@ -273,21 +291,49 @@ export default function Planner() {
             <button className="text-btn" onClick={() => open("task", {id: task.id})}>{task.title}</button></li>)}</ul>
         </>}
       </div>
-      {!child && <button className="small-btn" onClick={() => open("goal", {parent: goal.id})}><Icon name="plus" size={15}/>하위 목표</button>}
+      <div className="goal-actions">
+        {!child && <button className="small-btn" onClick={() => open("goal", {parent: goal.id})}><Icon name="plus" size={15}/>하위 목표</button>}
+        <ActionMenu label={goal.title + " 더보기"} items={[
+          {label: "수정", icon: "edit", onSelect: () => open("goal", {id: goal.id})},
+          {label: "삭제", icon: "trash", danger: true, onSelect: () => open("deleteGoal", {id: goal.id, title: goal.title})},
+        ]}/>
+      </div>
     </article>;
   }
 
   const renderRows = (items, key) => items.map((task) =>
-    <TaskRow key={task.id} task={task} category={categoryFor(task)} selected={key || task.day || task.due || selected} today={today}
-      open={open} toggleTask={toggleTask} toggleSubtask={toggleSubtask}/>);
-  const weekEndYear = week[6].getFullYear();
-  const range = week[0].getFullYear() + "년 " + compactDate(week[0]) + " – " +
-    (week[0].getFullYear() === weekEndYear ? "" : weekEndYear + "년 ") + compactDate(week[6]);
+    <TaskRow key={task.id} task={task} category={categoryFor(task)} today={today} showPlannedDate={mode === "all"}
+      selected={key || task.day || task.due || (mode === "all" ? today : selected)}
+      open={open} toggleTask={toggleTask} toggleSubtask={toggleSubtask} onTrash={() => setTaskCanceled(task.id, true)}/>);
+
+  function renderJournalPlan(scope, key) {
+    if (scope !== "daily" && scope !== "weekly") return null;
+    const daily = scope === "daily";
+    const days = daily ? [key] : Array.from({length: 7}, (_, index) => dateKey(shiftDate(fromKey(key), index)));
+    const taskDays = new Map();
+    for (const dayKey of days) {
+      for (const task of itemsFor(dayKey)) {
+        if (!taskDays.has(task.id)) taskDays.set(task.id, dayKey);
+      }
+    }
+    const items = visibleTasks.filter((task) => taskDays.has(task.id));
+    const label = daily ? "이날의 일정과 할 일" : "이 주의 할 일";
+    const done = items.filter((task) => task.done).length;
+    return <details key={"plan-" + key} className="panel journal-references">
+      <summary>{label}{categoryLabel ? " · " + categoryLabel : ""} ({done}/{items.length} 완료)</summary>
+      {items.length > 0 ? <ul className="task-list">
+        {items.map((task) => renderRows([task], taskDays.get(task.id)))}
+      </ul> : <p className="empty">이 기간에 계획된 할 일이 없습니다.</p>}
+    </details>;
+  }
+
   const title = mode === "day" ? (selected === today ? "오늘의 계획" : "일간 계획") :
     mode === "month" ? (month + 1) + "월 계획" : mode === "year" ? "연간 목표" :
-      mode === "week" ? "주간 계획" : mode === "review" ? "주간 회고" : "휴지통";
+      mode === "week" ? "주간 계획" : mode === "all" ? "모든 할 일" : "휴지통";
   const dateLine = mode === "day" ? year + "년 " + compactDate(day) + " " + WEEKDAYS[day.getDay()] + "요일" :
-    mode === "week" || mode === "review" ? range : year + "년";
+    mode === "week" ? weekRange(week[0]) : year + "년";
+  const hasDateNavigation = mode !== "all" && mode !== "trash";
+  const addsTasks = mode === "day" || mode === "week" || mode === "all";
   const categoryLabel = categories.find((category) => category.id === filter)?.name;
   return <div className="shell" data-theme={theme}>
     <header className="top">
@@ -302,16 +348,7 @@ export default function Planner() {
       </div>
     </header>
     <aside className="sidebar">
-      <h2 className="nav-label">계획</h2>
-      <nav aria-label="플래너 화면">
-        <div className="planner-links">
-          {views.map(([id, icon, label]) => <button key={id} aria-current={mode === id ? "page" : undefined}
-            onClick={() => selectView(id)}><Icon name={icon} size={19}/><span>{label}</span></button>)}
-        </div>
-        <button aria-current={mode === "trash" ? "page" : undefined} onClick={() => selectView("trash")}>
-          <Icon name="trash" size={19}/><span>휴지통</span>
-        </button>
-      </nav>
+      <SidebarNav mode={mode} onSelect={selectView}/>
       <div className="categories">
         <h2 className="nav-label">카테고리</h2>
         <button aria-pressed={filter === ""} onClick={() => selectCategory("")}><Icon name="tag" size={17}/>전체</button>
@@ -319,26 +356,33 @@ export default function Planner() {
           <button aria-pressed={filter === category.id} onClick={() => selectCategory(filter === category.id ? "" : category.id)}>
             <span className="category-icon" data-tone={category.tone}><Icon name={category.icon ?? "tag"} size={15}/></span>{category.name}
           </button>
-          <button className="category-edit" aria-label={category.name + " 카테고리 수정"} title="카테고리 수정"
-            onClick={() => open("category", {id: category.id})}><Icon name="edit" size={16}/></button>
+          <ActionMenu label={category.name + " 카테고리 더보기"} items={[
+            {label: "수정", icon: "edit", onSelect: () => open("category", {id: category.id})},
+            {label: "삭제", icon: "trash", danger: true,
+              onSelect: () => open("deleteCategory", {id: category.id, title: category.name})},
+          ]}/>
         </div>)}
       </div>
       <p className="device-label">이 브라우저에 저장됩니다.</p>
     </aside>
     <main className="page">
-      <div className="heading">
-        <div>{mode !== "trash" && <p className="date-line">{dateLine}</p>}<h1>{title}</h1></div>
+      {mode !== "review" && <div className="heading">
+        <div>{hasDateNavigation && <p className="date-line">{dateLine}</p>}<h1>{title}</h1></div>
         {mode !== "trash" && <div className="heading-actions">
-          <div className="stepper">
+          {hasDateNavigation && <div className="stepper">
             <button className="icon-btn outline" aria-label="이전 기간" onClick={() => move(-1)}><Icon name="left" size={18}/></button>
             <button className="icon-btn outline" aria-label="다음 기간" onClick={() => move(1)}><Icon name="right" size={18}/></button>
-          </div>
-          {mode !== "review" && <button className="primary" onClick={() => open(mode === "day" || mode === "week" ? "task" : "goal", {category: filter})}>
-            <Icon name="plus" size={18}/>{mode === "day" || mode === "week" ? "할 일 추가" : "목표 추가"}</button>}
+          </div>}
+          <button className="primary" onClick={() => open(addsTasks ? "task" : "goal", {
+            category: filter, day: mode === "all" ? "" : undefined,
+          })}>
+            <Icon name="plus" size={18}/>{addsTasks ? "할 일 추가" : "목표 추가"}</button>
         </div>}
-      </div>
-      {categoryLabel && mode !== "year" && <div className="filter-line">카테고리 <span className="tag" data-tone={categories.find((category) => category.id === filter)?.tone}>{categoryLabel}</span>
+      </div>}
+      {categoryLabel && mode !== "year" && mode !== "review" && <div className="filter-line">카테고리 <span className="tag" data-tone={categories.find((category) => category.id === filter)?.tone}>{categoryLabel}</span>
         <button className="text-btn" onClick={() => selectCategory("")}>필터 해제</button></div>}
+
+      {mode === "all" && <AllTasks tasks={visibleTasks} today={today} renderRows={renderRows}/>}
 
       {mode === "trash" && <Trash tasks={filter ? trashedTasks.filter((task) => task.category === filter) : trashedTasks}
         filtered={Boolean(filter)} categoryFor={categoryFor} error={form ? "" : error}
@@ -363,7 +407,9 @@ export default function Planner() {
             })}
           </div>
           <div className="day-summary"><span><Icon name="clock" size={16}/>예정 <b>{duration(plannedMinutes)}</b></span>
-            <span><Icon name="check" size={16}/>완료 <b>{completedToday}/{dayItems.length}</b></span></div>
+            <span><Icon name="check" size={16}/>완료 <b>{completedToday}/{dayItems.length}</b></span>
+            <button type="button" className="small-btn" onClick={() => setMode("review")}><Icon name="journal" size={16}/>일기 쓰기</button>
+          </div>
         </div>
         <div className="dashboard">
           <DayBoard date={day} items={dayItems} minutes={plannedMinutes} today={today} tomorrow={tomorrow} open={open}>{renderRows(dayItems, selected)}</DayBoard>
@@ -387,24 +433,11 @@ export default function Planner() {
         <div className="goal-group" key={goal.id}>{goalCard(goal)}{goals.filter((item) => item.parent === goal.id).map((item) => goalCard(item, true))}</div>) :
         <p className="empty">올해 등록된 목표가 없습니다.</p>}</section>}
 
-      {mode === "review" && <div className="review-grid">
-        <section className="panel"><div className="panel-head"><div><h2>주간 할 일</h2><p>{weekTasks.filter((task) => task.done).length}/{weekTasks.length} 완료</p></div></div>
-          {weekTasks.length ? <ul className="task-list">{renderRows(weekTasks)}</ul> :
-            <p className="empty">이 주에 계획된 할 일이 없습니다.</p>}</section>
-        <section className="panel review-notes"><h2>회고 메모</h2>
-          <label htmlFor="recap">{compactDate(week[0])}부터 {compactDate(week[6])}까지의 기록</label>
-          <textarea id="recap" placeholder="잘한 점이나 다음 주에 이어갈 일을 기록합니다." value={reviews[weekKey] ?? ""}
-            onChange={(event) => {
-              const value = event.target.value;
-              setData((current) => ({...current, reviews: {...current.reviews, [weekKey]: value}}));
-            }}/>
-          <small>입력 내용은 자동으로 저장됩니다.</small></section>
-      </div>}
+      {mode === "review" && <Journal today={today} initialDate={selected} journal={journal}
+        onChange={saveJournalEntry} renderPlanContext={renderJournalPlan}/>}
     </main>
     {form && <Editor form={{...form, category: form.category ?? filter}} tasks={activeTasks} goals={goals} categories={categories}
       selected={selected} mode={mode} monthEnd={dateKey(monthLast)} year={year} onSubmit={submit}
-      onClose={closeEditor} onDeleteBlock={removeBlock} onTrashTask={(id) => setTaskCanceled(id, true)}
-      onDeleteCategory={(category) => open("deleteCategory", {id: category.id, title: category.name})}
-      onCreateCategory={createCategory} error={error}/>}
+      onClose={closeEditor} onCreateCategory={createCategory} error={error}/>}
   </div>;
 }

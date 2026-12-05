@@ -1,7 +1,15 @@
+import ActionMenu from "./action-menu";
 import Icon from "./icons";
-import { WEEKDAYS, compactDate, dateKey, duration, minutesAt, pad } from "./planner-data";
+import {
+  WEEKDAYS, compactDate, dateKey, duration, fromKey, minutesAt, pad,
+} from "./planner-data";
 
-export function TaskRow({task, category, selected, today, open, toggleTask, toggleSubtask}) {
+function readableTaskDate(key, today) {
+  const year = key.slice(0, 4);
+  return (year === today.slice(0, 4) ? "" : year + "년 ") + compactDate(fromKey(key));
+}
+
+export function TaskRow({task, category, selected, today, open, toggleTask, toggleSubtask, onTrash, showPlannedDate}) {
   const overdue = !task.done && task.due < today;
   return <li className="task-row">
     <div className="task-main">
@@ -13,15 +21,18 @@ export function TaskRow({task, category, selected, today, open, toggleTask, togg
         <button className={"task-title" + (task.done ? " checked" : "")} onClick={() => open("task", {id: task.id})}>{task.title}</button>
         <div className="task-meta">
           {category && <span className="tag" data-tone={category.tone}>{category.name}</span>}
+          {showPlannedDate && task.day && <span>예정 <time dateTime={task.day}>{readableTaskDate(task.day, today)}</time></span>}
           {task.due && <span className={overdue ? "overdue" : ""}>
-            {overdue ? "지남" : "마감"} {task.due.slice(5).replace("-", "/")}
+            {overdue ? "지남" : "마감"} {showPlannedDate ? readableTaskDate(task.due, today) : task.due.slice(5).replace("-", "/")}
           </span>}
         </div>
       </div>
       {task.minutes > 0 && <small className="estimate">{duration(task.minutes)}</small>}
-      <button className="icon-btn time-btn" aria-label={task.title + " 시간 배정"} onClick={() => open("block", {task: task.id, day: selected})}>
-        <Icon name="clock" size={18}/>
-      </button>
+      <ActionMenu label={task.title + " 더보기"} items={[
+        {label: "수정", icon: "edit", onSelect: () => open("task", {id: task.id})},
+        {label: "시간 배정", icon: "clock", onSelect: () => open("block", {task: task.id, day: selected})},
+        {label: "일정 취소", icon: "trash", danger: true, onSelect: onTrash},
+      ]}/>
     </div>
     {task.subtasks.length > 0 && <ul className="subtasks" aria-label={task.title + " 하위 할 일"}>{task.subtasks.map((subtask) =>
       <li key={subtask.id}><label className={subtask.done ? "checked" : ""}>
@@ -29,6 +40,31 @@ export function TaskRow({task, category, selected, today, open, toggleTask, togg
         {subtask.title}
       </label></li>)}</ul>}
   </li>;
+}
+
+export function AllTasks({tasks, today, renderRows}) {
+  const pending = tasks.filter((task) => !task.done);
+  const completed = tasks.filter((task) => task.done);
+  const dated = pending.filter((task) => task.due).sort((a, b) => a.due.localeCompare(b.due));
+  const groups = [
+    ["마감 지남", dated.filter((task) => task.due < today)],
+    ["오늘 마감", dated.filter((task) => task.due === today)],
+    ["마감 예정", dated.filter((task) => task.due > today)],
+    ["마감일 없음", pending.filter((task) => !task.due)],
+  ];
+
+  return <div className="all-tasks">
+    {pending.length === 0 && <p className="panel empty"><Icon name="check" size={22}/>남은 할 일이 없습니다.</p>}
+    {groups.filter(([, items]) => items.length > 0).map(([label, items]) =>
+      <section className="panel" key={label}>
+        <div className="panel-head"><h2>{label}</h2></div>
+        <ul className="task-list">{renderRows(items)}</ul>
+      </section>)}
+    {completed.length > 0 && <details className="panel all-tasks-completed">
+      <summary>완료한 할 일 보기 ({completed.length})</summary>
+      <ul className="task-list">{renderRows(completed)}</ul>
+    </details>}
+  </div>;
 }
 
 export function Timeline({blocks, tasks, categoryFor, open, selected, today}) {
@@ -53,11 +89,17 @@ export function Timeline({blocks, tasks, categoryFor, open, selected, today}) {
           const task = tasks.find((item) => item.id === block.task);
           const title = task?.title ?? "일정";
           const label = block.start + "–" + block.end;
-          return <button className="block" data-tone={categoryFor(task)?.tone ?? "blue"} key={block.id}
-            style={{top: minutesAt(block.start) * 48 / 60 + 6, height: Math.max(22, (minutesAt(block.end) - minutesAt(block.start)) * 48 / 60 - 2)}}
-            onClick={() => open("block", block)} title={title + " " + label}>
-            <strong>{title}</strong><small>{label}</small>
-          </button>;
+          const titleWithTime = title + " " + label;
+          return <div className="block" data-tone={categoryFor(task)?.tone ?? "blue"} key={block.id}
+            style={{top: minutesAt(block.start) * 48 / 60 + 6, height: Math.max(22, (minutesAt(block.end) - minutesAt(block.start)) * 48 / 60 - 2)}}>
+            <button type="button" className="block-open" onClick={() => open("block", block)} title={titleWithTime}>
+              <strong>{title}</strong><small>{label}</small>
+            </button>
+            <ActionMenu label={titleWithTime + " 더보기"} items={[
+              {label: "수정", icon: "edit", onSelect: () => open("block", block)},
+              {label: "삭제", icon: "trash", danger: true, onSelect: () => open("deleteBlock", {id: block.id, title: titleWithTime})},
+            ]}/>
+          </div>;
         })}
       </div>
     </div>
@@ -114,8 +156,12 @@ export function Trash({tasks, filtered, categoryFor, error, onRestore, onDelete}
           </div>}
         </div>
         <div className="trash-actions">
-          <button type="button" className="small-btn" aria-label={task.title + " 복원"} onClick={() => onRestore(task.id)}>복원</button>
-          <button type="button" className="danger" aria-label={task.title + " 삭제"} onClick={() => onDelete(task)}>삭제</button>
+          <button type="button" className="small-btn" aria-label={task.title + " 복원"} onClick={() => onRestore(task.id)}>
+            <Icon name="restore" size={16}/>복원
+          </button>
+          <button type="button" className="text-btn trash-delete" aria-label={task.title + " 삭제"} onClick={() => onDelete(task)}>
+            삭제
+          </button>
         </div>
       </li>;
     })}</ul> : <p className="empty"><Icon name="trash" size={22}/>{filtered ? "이 카테고리에 속한 일정이 없습니다." : "휴지통이 비어 있습니다."}</p>}
