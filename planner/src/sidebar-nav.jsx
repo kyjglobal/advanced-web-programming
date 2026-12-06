@@ -8,14 +8,25 @@ const views = new Map([
   ["week", {icon: "week", label: "주간 계획"}],
   ["month", {icon: "calendar", label: "월간 계획"}],
   ["year", {icon: "target", label: "연간 목표"}],
+  ["routines", {icon: "restore", label: "루틴"}],
   ["review", {icon: "journal", label: "일기"}],
+  ["statistics", {icon: "activity", label: "통계"}],
+  ["completed", {icon: "check", label: "완료한 계획"}],
   ["trash", {icon: "trash", label: "휴지통"}],
 ]);
 
 function readOrder() {
   try {
     const saved = JSON.parse(localStorage.getItem(orderKey));
-    if (Array.isArray(saved)) return [...new Set([...saved.filter((id) => views.has(id)), ...views.keys()])];
+    if (Array.isArray(saved)) {
+      const existing = saved.filter((id) => views.has(id));
+      const defaults = [...views.keys()].filter((id) => !["routines", "statistics", "completed"].includes(id));
+      const order = [...new Set([...existing, ...defaults])];
+      if (!order.includes("routines")) order.splice(order.indexOf("review"), 0, "routines");
+      if (!order.includes("completed")) order.splice(order.indexOf("trash"), 0, "completed");
+      if (!order.includes("statistics")) order.splice(order.indexOf("completed"), 0, "statistics");
+      return order;
+    }
   } catch {
     // The stored order may be invalid or storage may be unavailable.
   }

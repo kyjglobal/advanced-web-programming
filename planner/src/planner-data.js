@@ -75,6 +75,33 @@ export function examplePlan(key) {
   };
 }
 
+export function deleteTrashedTasks(plan, ids) {
+  const selectedIds = new Set(ids);
+  const removedIds = new Set();
+  const skippedByRoutine = new Map();
+  const tasks = plan.tasks.filter((task) => {
+    if (!task.canceled || !selectedIds.has(task.id)) return true;
+    removedIds.add(task.id);
+    if (task.routineId && task.routineDate) {
+      const dates = skippedByRoutine.get(task.routineId) ?? [];
+      dates.push(task.routineDate);
+      skippedByRoutine.set(task.routineId, dates);
+    }
+    return false;
+  });
+  if (!removedIds.size) return plan;
+
+  return {
+    ...plan,
+    tasks,
+    blocks: plan.blocks.filter((block) => !removedIds.has(block.task)),
+    routines: (plan.routines ?? []).map((routine) => {
+      const dates = skippedByRoutine.get(routine.id);
+      return dates ? {...routine, skipped: [...new Set([...(routine.skipped ?? []), ...dates])]} : routine;
+    }),
+  };
+}
+
 function readJournalEntries(entries, fallback = {}) {
   if (!entries || typeof entries !== "object" || Array.isArray(entries)) return fallback;
   return Object.fromEntries(Object.entries(entries).filter(([, value]) => typeof value === "string"));

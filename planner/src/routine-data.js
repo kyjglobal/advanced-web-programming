@@ -24,10 +24,15 @@ function shiftKey(key, days) {
   return dateKey(shiftDate(fromKey(key), days));
 }
 
-function monthlyOccurrence(start, key, offset = 0) {
+function monthlyAnchor(routine) {
+  return Number.isInteger(routine.anchor) && routine.anchor >= 1 && routine.anchor <= 31
+    ? routine.anchor : fromKey(routine.start).getDate();
+}
+
+function monthlyOccurrence(anchor, key, offset = 0) {
   const month = fromKey(key);
   const last = new Date(month.getFullYear(), month.getMonth() + offset + 1, 0, 12);
-  const day = Math.min(fromKey(start).getDate(), last.getDate());
+  const day = Math.min(anchor, last.getDate());
   return dateKey(new Date(last.getFullYear(), last.getMonth(), day, 12));
 }
 
@@ -37,8 +42,9 @@ function firstOnOrAfter(routine, key) {
   if (routine.frequency === "weekly") {
     return shiftKey(key, (7 - daysBetween(routine.start, key) % 7) % 7);
   }
-  const monthly = monthlyOccurrence(routine.start, key);
-  return monthly < key ? monthlyOccurrence(routine.start, key, 1) : monthly;
+  const anchor = monthlyAnchor(routine);
+  const monthly = monthlyOccurrence(anchor, key);
+  return monthly < key ? monthlyOccurrence(anchor, key, 1) : monthly;
 }
 
 function isUsableRoutine(routine) {
@@ -84,6 +90,19 @@ function actualSlots(tasks) {
     .map((task) => [task.routineId + ":" + task.routineDate, task]));
 }
 
+function seriesId(routine) {
+  return routine?.seriesId ?? routine?.id;
+}
+
+function closeRule(routine, cutoff) {
+  return !routine.end || routine.end > cutoff ? {...routine, end: cutoff} : routine;
+}
+
+function nextSlot(routine, nominal) {
+  const next = shiftKey(nominal, 1);
+  return isPlannerDate(next) ? firstOnOrAfter(routine, next) : "";
+}
+
 export function resolveTask(tasks, routines, id) {
   const actual = tasks.find((task) => task.id === id);
   if (actual) return actual;
@@ -95,6 +114,27 @@ export function resolveTask(tasks, routines, id) {
   if (!isUsableRoutine(routine) || !routineOccursOn(routine, key) || isSkipped(routine, key) ||
       tasks.some((task) => task.routineId === routine.id && task.routineDate === key)) return undefined;
   return virtualTask(routine, key, deadlineOffset(routine));
+}
+
+export function stopRoutine(routines, tasks, selected) {
+  const task = resolveTask(tasks, routines, selected?.id);
+  const routine = routines.find((entry) => entry?.id === task?.routineId);
+  if (!isUsableRoutine(routine) || !routineOccursOn(routine, task.routineDate)) return undefined;
+
+  const cutoff = task.routineDate;
+  const seriesRoutines = new Set(routines.filter((entry) => seriesId(entry) === seriesId(routine))
+    .map((entry) => entry.id));
+  const stoppedTasks = tasks.map((entry) =>
+    seriesRoutines.has(entry.routineId) && entry.routineDate >= cutoff && !entry.done && !entry.canceled
+      ? {...entry, canceled: true} : entry);
+  if (!task.done && !task.canceled && !tasks.some((entry) => entry.id === task.id)) {
+    stoppedTasks.push({...task, canceled: true});
+  }
+
+  return {
+    routines: routines.map((entry) => seriesRoutines.has(entry?.id) ? closeRule(entry, cutoff) : entry),
+    tasks: stoppedTasks,
+  };
 }
 
 export function routineTasksOn(routines, tasks, key) {
@@ -129,10 +169,125 @@ export function nextRoutineTasks(routines, tasks, today) {
         break;
       }
       if (actual && !actual.done && !actual.canceled) break;
-      const next = shiftKey(nominal, 1);
-      if (!isPlannerDate(next)) break;
-      nominal = firstOnOrAfter(routine, next);
+      nominal = nextSlot(routine, nominal);
     }
   }
   return upcoming;
+}
+
+function nextVirtualDate(routine, overrides, today) {
+  let nominal = firstOnOrAfter(routine, today);
+  while (isInRange(routine, nominal)) {
+    if (!isSkipped(routine, nominal) && !overrides.has(routine.id + ":" + nominal)) return nominal;
+    nominal = nextSlot(routine, nominal);
+  }
+  return "";
+}
+
+export function listRoutineSeries(routines, tasks, today) {
+  const active = [];
+  const ended = [];
+  if (!isPlannerDate(today)) return {active, ended};
+
+  const byId = new Map();
+  const bySeries = new Map();
+  for (const routine of routines) {
+    if (!isUsableRoutine(routine)) continue;
+    byId.set(routine.id, routine);
+    const id = seriesId(routine);
+    if (!bySeries.has(id)) bySeries.set(id, []);
+    bySeries.get(id).push(routine);
+  }
+
+  const savedNext = new Map();
+  for (const task of tasks) {
+    const rule = byId.get(task.routineId);
+    if (!rule || task.done || task.canceled || !isPlannerDate(task.day) || task.day < today ||
+        !routineOccursOn(rule, task.routineDate)) continue;
+    const id = seriesId(rule);
+    const existing = savedNext.get(id);
+    if (!existing || task.day < existing.date) savedNext.set(id, {date: task.day, rule});
+  }
+
+  const overrides = actualSlots(tasks);
+  for (const [id, rules] of bySeries) {
+    rules.reverse().sort((a, b) => b.start.localeCompare(a.start));
+    const continuing = rules.filter((rule) => !rule.end || (rule.end > today && rule.end > rule.start));
+    if (!continuing.length) {
+      const rule = rules.find((entry) => entry.end > entry.start) ?? rules[0];
+      const endedOn = rules.reduce((latest, entry) => entry.end > latest ? entry.end : latest, "");
+      ended.push({id, rule, endedOn, nextDate: "", editDate: ""});
+      continue;
+    }
+
+    let next = savedNext.get(id);
+    for (const rule of continuing) {
+      const date = nextVirtualDate(rule, overrides, today);
+      if (date && (!next || date < next.date)) next = {date, rule};
+    }
+    const rule = continuing.includes(next?.rule) ? next.rule
+      : continuing.find((entry) => entry.start <= today) ?? continuing.at(-1);
+    const nominal = firstOnOrAfter(rule, today);
+    active.push({id, rule, nextDate: next?.date ?? "", editDate: isInRange(rule, nominal) ? nominal : today, endedOn: ""});
+  }
+
+  const compareTitles = (a, b) => a.rule.template.title.localeCompare(b.rule.template.title, "ko");
+  active.sort((a, b) => (a.nextDate || "9999-99-99").localeCompare(b.nextDate || "9999-99-99") || compareTitles(a, b));
+  ended.sort((a, b) => b.endedOn.localeCompare(a.endedOn) || compareTitles(a, b));
+  return {active, ended};
+}
+
+export function saveRoutineSettings(routines, tasks, {id, sourceId, title, category, frequency, start, preserveAnchor}) {
+  if (typeof id !== "string" || !id || typeof title !== "string" || !title.trim() ||
+      !isRoutineFrequency(frequency) || !isPlannerDate(start) || routines.some((entry) => entry?.id === id)) return undefined;
+
+  const source = routines.find((entry) => entry?.id === sourceId);
+  if (sourceId && !isUsableRoutine(source)) return undefined;
+
+  const template = {
+    due: "", goal: "", minutes: 0, subtasks: [], ...source?.template,
+    title: title.trim(), category: typeof category === "string" ? category : "", day: start,
+  };
+  const offset = source ? deadlineOffset(source) : null;
+  const due = offset === null ? "" : shiftKey(start, offset);
+  template.due = isPlannerDate(due) ? due : "";
+  const rule = {id, seriesId: seriesId(source) ?? id, frequency, start, template};
+  if (!sourceId) {
+    const task = virtualTask(rule, start, null);
+    if (tasks.some((entry) => entry.id === task.id)) return undefined;
+    return {routines: [...routines, rule], tasks: [...tasks, task]};
+  }
+
+  if (preserveAnchor && source.frequency === "monthly" && frequency === "monthly") {
+    rule.anchor = monthlyAnchor(source);
+  }
+
+  const series = routines.filter((entry) => seriesId(entry) === rule.seriesId);
+  const versions = new Set(series.map((entry) => entry.id));
+  const skipped = new Set(series.flatMap((entry) => Array.isArray(entry.skipped) ? entry.skipped : []));
+  rule.skipped = [...skipped].filter((key) => routineOccursOn(rule, key));
+
+  const carried = tasks.map((task) => {
+    if (!versions.has(task.routineId) || !isPlannerDate(task.routineDate) || task.routineDate < start) return task;
+    const pending = !task.done && !task.canceled;
+    if (!routineOccursOn(rule, task.routineDate)) return pending ? {...task, canceled: true} : task;
+    return pending ? {...task, routineId: id, title: template.title, category: template.category}
+      : {...task, routineId: id};
+  });
+
+  return {
+    routines: [...routines.map((entry) => versions.has(entry?.id) ? closeRule(entry, start) : entry), rule],
+    tasks: carried,
+  };
+}
+
+export function endRoutineSeries(routines, tasks, ruleId, cutoff) {
+  const rule = routines.find((entry) => entry?.id === ruleId);
+  if (!isUsableRoutine(rule) || !isPlannerDate(cutoff)) return undefined;
+  const versions = new Set(routines.filter((entry) => seriesId(entry) === seriesId(rule)).map((entry) => entry.id));
+  return {
+    routines: routines.map((entry) => versions.has(entry?.id) ? closeRule(entry, cutoff) : entry),
+    tasks: tasks.map((task) => versions.has(task.routineId) && !task.done && !task.canceled &&
+      (task.routineDate >= cutoff || task.day >= cutoff) ? {...task, canceled: true} : task),
+  };
 }

@@ -3,13 +3,18 @@ import ActionMenu from "./action-menu";
 import Editor from "./editor";
 import Icon from "./icons";
 import Journal from "./journal";
+import RoutineManager from "./routine-manager";
 import SidebarNav from "./sidebar-nav";
-import { AllTasks, DayBoard, MonthGrid, TaskRow, Timeline, Trash } from "./planner-views";
+import Statistics from "./statistics";
+import { AllTasks, CompletedPlans, DayBoard, MonthGrid, TaskRow, Timeline, Trash } from "./planner-views";
 import {
-  CATEGORY_TONES, STORAGE_KEY, WEEKDAYS, categoryIcon, compactDate, dateKey, duration,
+  CATEGORY_TONES, STORAGE_KEY, WEEKDAYS, categoryIcon, compactDate, dateKey, deleteTrashedTasks, duration,
   examplePlan, fromKey, minutesAt, readPlan, shiftDate, weekRange, weekStart,
 } from "./planner-data";
-import { isPlannerDate, isRoutineFrequency, nextRoutineTasks, resolveTask, routineOccursOn, routineTasksOn } from "./routine-data";
+import {
+  endRoutineSeries, isPlannerDate, isRoutineFrequency, listRoutineSeries, nextRoutineTasks,
+  resolveTask, routineOccursOn, routineTasksOn, saveRoutineSettings, stopRoutine,
+} from "./routine-data";
 
 function blocksOverlap(first, second) {
   return first.day === second.day && first.start < second.end && first.end > second.start;
@@ -46,6 +51,11 @@ function upsertTask(tasks, task) {
   return tasks.some((item) => item.id === task.id)
     ? tasks.map((item) => item.id === task.id ? task : item)
     : [...tasks, task];
+}
+
+function recordPostponement(task, date) {
+  const previous = Array.isArray(task.postponedOn) ? task.postponedOn : [];
+  return {...task, postponedOn: [...previous, date]};
 }
 
 function activeRoutineFor(routines, task) {
@@ -233,12 +243,13 @@ export default function Planner() {
       .map((block) => ({...block, day: destination}));
   }
 
-  function moveTaskDate(id, destination, movedBlocks) {
+  function moveTaskDate(id, destination, movedBlocks, postponedOn) {
     const movedById = new Map(movedBlocks.map((block) => [block.id, block]));
     setData((current) => {
       const task = resolveTask(current.tasks, current.routines, id);
       if (!task || task.done || task.canceled || task.day === destination) return current;
-      return {...current, tasks: upsertTask(current.tasks, {...task, day: destination}),
+      const movedTask = {...task, day: destination};
+      return {...current, tasks: upsertTask(current.tasks, postponedOn ? recordPostponement(movedTask, postponedOn) : movedTask),
         blocks: current.blocks.map((block) => movedById.get(block.id) ?? block)};
     });
   }
@@ -274,7 +285,7 @@ export default function Planner() {
       setError("내일 같은 시간에 다른 배정이 있어요. 시간 배정을 조정한 뒤 다시 시도해 주세요.");
       return;
     }
-    moveTaskDate(task.id, tomorrow, movedBlocks);
+    moveTaskDate(task.id, tomorrow, movedBlocks, today);
     setError("");
     setNotice(`‘${task.title}’의 실행을 내일(${compactDate(fromKey(tomorrow))})로 미뤘어요.`);
   }
@@ -289,6 +300,27 @@ export default function Planner() {
 
   function submit(event) {
     event.preventDefault();
+    if (form.kind === "stopRoutineSeries") {
+      const rule = routines.find((item) => item.id === form.id);
+      const stopped = endRoutineSeries(routines, tasks, form.id, form.cutoff);
+      if (!rule || !stopped) return setError("종료할 루틴을 찾을 수 없어요.");
+      setData((current) => ({...current, ...stopped}));
+      closeEditor();
+      setNotice(`‘${rule.template.title}’의 반복을 종료했어요.`);
+      return;
+    }
+    if (form.kind === "stopRoutine") {
+      const task = resolveTask(tasks, routines, form.id);
+      if (!activeRoutineFor(routines, task)) return setError("종료할 반복 할 일을 찾을 수 없어요.");
+      setData((current) => {
+        const selectedTask = resolveTask(current.tasks, current.routines, form.id);
+        const stopped = stopRoutine(current.routines, current.tasks, selectedTask);
+        return stopped ? {...current, ...stopped} : current;
+      });
+      closeEditor();
+      setNotice(`‘${task.title}’의 반복을 종료했어요.`);
+      return;
+    }
     if (form.kind === "moveToday") {
       const task = resolveTask(tasks, routines, form.id);
       if (!task || task.canceled || task.done || task.day === today) return setError("이 할 일을 오늘로 옮길 수 없어요.");
@@ -301,20 +333,10 @@ export default function Planner() {
       finishMoveToToday(task, movedBlocks);
       return;
     }
-    if (form.kind === "deleteTask") {
-      const id = form.id;
-      setData((current) => {
-        const task = current.tasks.find((item) => item.id === id && item.canceled);
-        if (!task) return current;
-        return {
-          ...current,
-          tasks: current.tasks.filter((task) => task.id !== id),
-          blocks: current.blocks.filter((block) => block.task !== id),
-          routines: current.routines.map((routine) => routine.id === task.routineId
-            ? {...routine, skipped: [...new Set([...(routine.skipped ?? []), task.routineDate])]} : routine),
-        };
-      });
-      setForm(null);
+    if (form.kind === "deleteTask" || form.kind === "deleteTasks") {
+      const ids = form.kind === "deleteTask" ? [form.id] : form.ids;
+      setData((current) => deleteTrashedTasks(current, ids));
+      closeEditor();
       return;
     }
     if (form.kind === "deleteCategory") {
@@ -351,6 +373,25 @@ export default function Planner() {
     }
     const fields = new FormData(event.currentTarget);
     const title = String(fields.get("title") ?? "").trim();
+    if (form.kind === "routine") {
+      const frequency = fields.get("repeat");
+      const start = fields.get("day");
+      const category = fields.get("category") ?? "";
+      if (!title) return setError("루틴 이름을 입력해 주세요.");
+      if (!isRoutineFrequency(frequency)) return setError("반복 주기를 선택해 주세요.");
+      if (!isPlannerDate(start)) return setError("시작일을 선택해 주세요.");
+      if (form.id && start < today) return setError("적용 시작일을 오늘이나 그 이후로 선택해 주세요.");
+      const saved = saveRoutineSettings(routines, tasks, {
+        id: crypto.randomUUID(), sourceId: form.id, title, category, frequency, start,
+        preserveAnchor: Boolean(form.id && start === form.day && frequency === form.frequency),
+      });
+      if (!saved) return setError("수정할 루틴을 찾을 수 없어요.");
+      setData((current) => ({...current, ...saved}));
+      if (filter && filter !== category) setFilter("");
+      closeEditor();
+      setNotice(form.id ? `‘${title}’ 루틴 설정을 저장했어요.` : `‘${title}’ 루틴을 추가했어요.`);
+      return;
+    }
     if (form.kind === "category") {
       const tone = fields.get("tone");
       const icon = categoryIcon(fields.get("icon"));
@@ -386,11 +427,14 @@ export default function Planner() {
           if (index !== -1) return previousSubtasks.splice(index, 1)[0];
           return {id: crypto.randomUUID(), title: line, done: false};
         });
-      const task = {
+      const editedTask = {
         ...existing, id, title, subtasks, done: existing?.done ?? false,
         day: taskDay, due: fields.get("due"), goal: fields.get("goal"),
         category: fields.get("category"), minutes: Number(fields.get("minutes")) || 0,
       };
+      const wasPostponed = isPlannerDate(existing?.day) && !existing.done &&
+        isPlannerDate(taskDay) && taskDay > existing.day;
+      const task = wasPostponed ? recordPostponement(editedTask, today) : editedTask;
       setData((current) => {
         let updatedRoutines = current.routines;
         if (changesRepeat && routine) {
@@ -401,7 +445,8 @@ export default function Planner() {
         const {title, day, due, goal, category, minutes} = task;
         const template = {title, day, due, goal, category, minutes,
           subtasks: task.subtasks.map((subtask) => ({...subtask, done: false}))};
-        const newRoutine = {id: newRoutineId, frequency, start: taskDay, template};
+        const newRoutine = {id: newRoutineId, seriesId: routine?.seriesId ?? routine?.id ?? newRoutineId,
+          frequency, start: taskDay, template};
         // Saved changes belong to the same occurrence when its date still matches the new rule.
         const matchesNextRule = (key) => key !== taskDay && routineOccursOn(newRoutine, key);
         const carried = routine ? current.tasks.map((item) =>
@@ -484,14 +529,19 @@ export default function Planner() {
     </article>;
   }
 
-  const renderRows = (items, key) => items.map((task) =>
-    <TaskRow key={task.id} task={task} category={categoryFor(task)} today={today}
-      showPlannedDate={mode === "all" || Boolean(key && task.due && task.day !== key)}
+  const renderRows = (items, key) => items.map((task) => {
+    const routine = activeRoutineFor(routines, task);
+    return <TaskRow key={task.id} task={task} category={categoryFor(task)} today={today}
+      showPlannedDate={mode === "all" || mode === "completed" || Boolean(key && task.due && task.day !== key)}
       selected={key || task.day || task.due || (mode === "all" ? today : selected)}
       open={open} toggleTask={toggleTask} toggleSubtask={toggleSubtask} onTrash={() => setTaskCanceled(task.id, true)}
-      routineFrequency={activeRoutineFor(routines, task)?.frequency}
+      routineFrequency={routine?.frequency}
+      onStopRoutine={routine ? () => open("stopRoutine", {
+        id: task.id, title: task.title, cutoffLabel: task.routineDate.slice(0, 4) + "년 " + compactDate(fromKey(task.routineDate)),
+      }) : undefined}
       onMoveToday={!task.done && task.day !== today ? () => moveToday(task, key) : undefined}
-      onPostpone={!task.done && (!task.day || task.day < tomorrow) ? () => postponeTask(task, key) : undefined}/>);
+      onPostpone={!task.done && (!task.day || task.day < tomorrow) ? () => postponeTask(task, key) : undefined}/>;
+  });
 
   function renderJournalPlan(scope, key) {
     if (scope !== "daily" && scope !== "weekly") return null;
@@ -514,13 +564,24 @@ export default function Planner() {
     </details>;
   }
 
-  const title = mode === "day" ? (selected === today ? "오늘의 계획" : "일간 계획") :
-    mode === "month" ? (month + 1) + "월 계획" : mode === "year" ? "연간 목표" :
-      mode === "week" ? "주간 계획" : mode === "all" ? "모든 할 일" : "휴지통";
+  const title = {
+    all: "모든 할 일",
+    day: selected === today ? "오늘의 계획" : "일간 계획",
+    week: "주간 계획",
+    month: (month + 1) + "월 계획",
+    year: "연간 목표",
+    routines: "루틴",
+    statistics: "통계",
+    completed: "완료한 계획",
+    trash: "휴지통",
+  }[mode];
   const dateLine = mode === "day" ? year + "년 " + compactDate(day) + " " + WEEKDAYS[day.getDay()] + "요일" :
     mode === "week" ? weekRange(week[0]) : year + "년";
-  const hasDateNavigation = mode !== "all" && mode !== "trash";
+  const hasDateNavigation = ["day", "week", "month", "year"].includes(mode);
   const addsTasks = mode === "day" || mode === "week" || mode === "all";
+  const managesRoutines = mode === "routines";
+  const routineSeries = managesRoutines ? listRoutineSeries(routines, tasks, today) : null;
+  const matchesRoutineCategory = ({rule}) => !filter || rule.template.category === filter;
   const categoryLabel = categories.find((category) => category.id === filter)?.name;
   const editingTask = form?.kind === "task" ? resolveTask(tasks, routines, form.id) : undefined;
   const editorOccurrences = form?.kind === "block"
@@ -567,15 +628,18 @@ export default function Planner() {
     <main className="page">
       {mode !== "review" && <div className="heading">
         <div>{hasDateNavigation && <p className="date-line">{dateLine}</p>}<h1>{title}</h1></div>
-        {mode !== "trash" && <div className="heading-actions">
+        {(hasDateNavigation || addsTasks || managesRoutines) && <div className="heading-actions">
           {hasDateNavigation && <div className="stepper">
             <button className="icon-btn outline" aria-label="이전 기간" onClick={() => move(-1)}><Icon name="left" size={18}/></button>
             <button className="icon-btn outline" aria-label="다음 기간" onClick={() => move(1)}><Icon name="right" size={18}/></button>
           </div>}
-          <button className="primary" onClick={() => open(addsTasks ? "task" : "goal", {
-            category: filter, day: mode === "all" ? "" : undefined,
-          })}>
-            <Icon name="plus" size={18}/>{addsTasks ? "할 일 추가" : "목표 추가"}</button>
+          {managesRoutines ?
+            <button className="primary" aria-haspopup="dialog" onClick={() => open("routine", {day: today})}>
+              <Icon name="plus" size={18}/>루틴 추가</button> :
+            <button className="primary" onClick={() => open(addsTasks ? "task" : "goal", {
+              category: filter, day: mode === "all" ? "" : undefined,
+            })}>
+              <Icon name="plus" size={18}/>{addsTasks ? "할 일 추가" : "목표 추가"}</button>}
         </div>}
       </div>}
       {categoryLabel && mode !== "year" && mode !== "review" && <div className="filter-line">카테고리 <span className="tag" data-tone={categories.find((category) => category.id === filter)?.tone}>{categoryLabel}</span>
@@ -586,9 +650,30 @@ export default function Planner() {
       {mode === "all" && <AllTasks tasks={[...visibleTasks, ...upcomingRoutines.filter((task) => !filter || task.category === filter)]}
         today={today} renderRows={renderRows}/>}
 
-      {mode === "trash" && <Trash tasks={filter ? trashedTasks.filter((task) => task.category === filter) : trashedTasks}
+      {routineSeries && <RoutineManager active={routineSeries.active.filter(matchesRoutineCategory)}
+        ended={routineSeries.ended.filter(matchesRoutineCategory)} today={today} categoryFor={categoryFor}
+        onEdit={({rule, editDate}) => open("routine", {
+          id: rule.id, title: rule.template.title, category: rule.template.category ?? "",
+          frequency: rule.frequency, day: editDate, minDay: today,
+        })}
+        onStop={({rule}) => open("stopRoutineSeries", {
+          id: rule.id, title: rule.template.title, cutoff: today,
+          cutoffLabel: today.slice(0, 4) + "년 " + compactDate(fromKey(today)),
+        })}/>}
+
+      {mode === "completed" && <CompletedPlans tasks={visibleTasks} renderRows={renderRows}/>}
+      {mode === "statistics" && <Statistics tasks={visibleTasks} blocks={filteredBlocks} today={today}
+        categories={categories} routines={routines} onOpenDay={selectDay} categoryFor={categoryFor}
+        onOpenTask={(id) => open("task", {id})}/>}
+
+      {mode === "trash" && <Trash key={filter} tasks={filter ? trashedTasks.filter((task) => task.category === filter) : trashedTasks}
         filtered={Boolean(filter)} categoryFor={categoryFor} error={form ? "" : error}
-        onRestore={(id) => setTaskCanceled(id, false)} onDelete={(task) => open("deleteTask", {id: task.id, title: task.title})}/>}
+        onRestore={(id) => setTaskCanceled(id, false)} onDelete={(task) => open("deleteTask", {
+          id: task.id, title: task.title, isRoutine: Boolean(activeRoutineFor(routines, task)),
+        })} onDeleteMany={(selectedTasks) => open("deleteTasks", {
+          ids: selectedTasks.map((task) => task.id),
+          isRoutine: selectedTasks.some((task) => activeRoutineFor(routines, task)),
+        })}/>}
 
       {mode === "day" && <>
         {linkedGoal && <section className="goal-path panel" aria-label="연결된 목표">

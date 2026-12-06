@@ -16,6 +16,10 @@ const deletePrompts = {
     heading: "일정 삭제",
     description: " 및 연결된 시간 배정을 삭제할까요? 삭제 후에는 복원할 수 없습니다.",
   },
+  deleteTasks: {
+    heading: "선택한 일정 삭제",
+    description: "와 연결된 시간 배정을 삭제할까요? 삭제 후에는 복원할 수 없습니다.",
+  },
   deleteCategory: {
     heading: "카테고리 삭제",
     description: " 카테고리를 삭제할까요? 연결된 일정은 카테고리 없이 유지됩니다.",
@@ -147,10 +151,12 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
   const task = form.kind === "task" ? tasks.find(item => item.id === form.id) : undefined;
   const goal = form.kind === "goal" ? goals.find(item => item.id === form.id) : undefined;
   const isCategory = form.kind === "category";
+  const isRoutine = form.kind === "routine";
+  const isEditingRoutine = isRoutine && Boolean(form.id);
   const category = isCategory ? categories.find(item => item.id === form.id) : undefined;
   const [categoryTone, setCategoryTone] = useState(category?.tone ?? "blue");
   const [selectedIcon, setSelectedIcon] = useState(() => categoryIcon(category?.icon));
-  const [repeat, setRepeat] = useState(form.routineFrequency ?? "");
+  const [repeat, setRepeat] = useState(isRoutine ? form.frequency ?? "daily" : form.routineFrequency ?? "");
   const repeatHint = form.routineFrequency
     ? (repeat === form.routineFrequency ? "내용 변경은 이 회차에 적용됩니다." : "반복 변경은 이 회차부터 적용됩니다.")
     : {
@@ -159,12 +165,23 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
     }[repeat];
   const isBlock = form.kind === "block";
   const isMoveToday = form.kind === "moveToday";
-  const deletePrompt = deletePrompts[form.kind];
-  const heading = isMoveToday ? "오늘 할 일로 옮기기" : deletePrompt?.heading ?? (isBlock
+  const isStoppingRoutineSeries = form.kind === "stopRoutineSeries";
+  const isStoppingRoutine = form.kind === "stopRoutine" || isStoppingRoutineSeries;
+  const isBulkDeleting = form.kind === "deleteTasks";
+  const isDeletingOccurrence = form.kind === "deleteTask" && form.isRoutine;
+  const confirmPrompt = isStoppingRoutine ? {
+    heading: "반복 종료",
+    description: isStoppingRoutineSeries
+      ? ` 루틴의 반복을 ${form.cutoffLabel}부터 종료할까요? 그날부터 예정된 회차 중 저장한 미완료 할 일은 휴지통으로 옮기고, 완료 기록은 보관합니다.`
+      : `의 ${form.cutoffLabel} 회차부터 반복을 종료할까요? 선택한 회차와 이후에 저장된 미완료 회차는 휴지통으로 옮기고, 완료 기록은 보관합니다.`,
+  } : deletePrompts[form.kind];
+  const heading = isMoveToday ? "오늘 할 일로 옮기기" : confirmPrompt?.heading ?? (isBlock
     ? (form.id ? "시간 블록 수정" : "시간 배정")
     : form.kind === "task"
       ? (form.id ? "할 일 수정" : "할 일 추가")
-      : isCategory ? (form.id ? "카테고리 수정" : "카테고리 추가") : goal ? "목표 수정" : "목표 추가");
+      : isRoutine ? (isEditingRoutine ? "루틴 수정" : "루틴 추가")
+        : isCategory ? (form.id ? "카테고리 수정" : "카테고리 추가") : goal ? "목표 수정" : "목표 추가");
+  const routineRepeatHint = repeat === "weekly" ? "시작일과 같은 요일에 반복됩니다." : repeatHint;
 
   useEffect(() => {
     const element = dialog.current;
@@ -178,7 +195,8 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
       ref={dialog}
       className="dialog"
       aria-labelledby="planner-editor-title"
-      aria-describedby={deletePrompt ? "delete-description" : isMoveToday ? "move-today-description" : undefined}
+      aria-describedby={confirmPrompt ? "editor-confirm-description" : isMoveToday ? "move-today-description"
+        : isEditingRoutine ? "routine-edit-description" : undefined}
       onCancel={event => {
         event.preventDefault();
         onClose();
@@ -194,9 +212,15 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
             <Icon name="close" size={20} />
           </button>
         </div>
-        {deletePrompt && <p id="delete-description" className="delete-description">
-          <strong>‘{form.title}’</strong>{deletePrompt.description}
-        </p>}
+        {confirmPrompt && <div id="editor-confirm-description" className="delete-description">
+          <p><strong>{isBulkDeleting ? `선택한 일정 ${form.ids.length}개` : `‘${form.title}’`}</strong>{isDeletingOccurrence
+            ? "의 이 회차와 연결된 시간 배정을 삭제할까요? 삭제 후에는 복원할 수 없습니다."
+            : confirmPrompt.description}</p>
+          {(isDeletingOccurrence || (isBulkDeleting && form.isRoutine)) && <p className="date-line">
+            {isBulkDeleting && "반복 일정은 선택한 회차만 삭제됩니다. "}
+            앞으로의 반복을 멈추려면 루틴 탭에서 ‘반복 종료’를 선택하세요.
+          </p>}
+        </div>}
         {isMoveToday && <>
           <div id="move-today-description" className="delete-description">
             <p><strong>{form.title}</strong></p>
@@ -213,6 +237,31 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
               </div>
             </div>;
           })}
+        </>}
+        {isRoutine && <>
+          {isEditingRoutine && <p className="date-line" id="routine-edit-description">
+            설정은 선택한 날부터 적용됩니다. 새 반복 일정에 포함되지 않는 저장된 미완료 할 일은 휴지통으로 옮기고, 완료 기록은 보관합니다.
+          </p>}
+          <label>
+            루틴 이름
+            <input data-initial-focus name="title" required maxLength={80} defaultValue={form.title ?? ""}/>
+          </label>
+          <div className="form-grid">
+            <label>
+              {isEditingRoutine ? "적용 시작일" : "시작일"}
+              <input name="day" type="date" required min={form.minDay} defaultValue={form.day ?? selected}/>
+            </label>
+            <label>
+              반복
+              <Select name="repeat" required value={repeat} onChange={event => setRepeat(event.target.value)}
+                aria-describedby={routineRepeatHint ? "routine-repeat-hint" : undefined}>
+                {Object.entries(ROUTINE_FREQUENCIES).map(([frequency, label]) =>
+                  <option key={frequency} value={frequency}>{label}</option>)}
+              </Select>
+            </label>
+          </div>
+          {routineRepeatHint && <small className="date-line" id="routine-repeat-hint">{routineRepeatHint}</small>}
+          <CategoryField categories={categories} initialCategory={form.category ?? ""} onCreateCategory={onCreateCategory}/>
         </>}
         {(form.kind === "task" || form.kind === "goal") && (
           <label>
@@ -308,11 +357,11 @@ function ActiveEditor({ form, tasks, goals, categories, selected, mode, monthEnd
         )}
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="dialog-actions">
-          <button type="button" className="small-btn" onClick={onClose} data-initial-focus={deletePrompt ? "" : undefined}>
+          <button type="button" className="small-btn" onClick={onClose} data-initial-focus={confirmPrompt ? "" : undefined}>
             {task ? "닫기" : "취소"}
           </button>
-          <button type="submit" className={deletePrompt ? "danger delete-confirm" : "primary"}>
-            {deletePrompt ? "삭제" : isMoveToday ? "옮기기" : "저장"}
+          <button type="submit" className={confirmPrompt ? "danger delete-confirm" : "primary"}>
+            {isStoppingRoutine ? "반복 종료" : confirmPrompt ? "삭제" : isMoveToday ? "옮기기" : "저장"}
           </button>
         </div>
       </form>

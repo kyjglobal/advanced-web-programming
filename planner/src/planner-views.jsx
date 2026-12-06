@@ -1,3 +1,4 @@
+import { useState } from "react";
 import ActionMenu from "./action-menu";
 import Icon from "./icons";
 import {
@@ -12,7 +13,7 @@ function readableTaskDate(key, today) {
 
 export function TaskRow({
   task, category, selected, today, open, toggleTask, toggleSubtask,
-  onTrash, onMoveToday, onPostpone, routineFrequency, showPlannedDate,
+  onTrash, onMoveToday, onPostpone, onStopRoutine, routineFrequency, showPlannedDate,
 }) {
   const overdue = !task.done && task.due < today;
   const movedOccurrence = task.routineDate && task.day && task.routineDate !== task.day;
@@ -41,7 +42,8 @@ export function TaskRow({
         {label: "시간 배정", icon: "clock", onSelect: () => open("block", {task: task.id, day: selected})},
         ...(onMoveToday ? [{label: "오늘 할 일로 옮기기", icon: "sun", onSelect: onMoveToday}] : []),
         ...(onPostpone ? [{label: "내일로 미루기", icon: "calendar", onSelect: onPostpone}] : []),
-        {label: "일정 취소", icon: "trash", danger: true, onSelect: onTrash},
+        {label: onStopRoutine ? "이 회차만 취소" : "일정 취소", icon: "trash", danger: true, onSelect: onTrash},
+        ...(onStopRoutine ? [{label: "반복 종료", icon: "close", danger: true, onSelect: onStopRoutine}] : []),
       ]}/>
     </div>
     {task.subtasks.length > 0 && <ul className="subtasks" aria-label={task.title + " 하위 할 일"}>{task.subtasks.map((subtask) =>
@@ -75,6 +77,18 @@ export function AllTasks({tasks, today, renderRows}) {
       <ul className="task-list">{renderRows(completed)}</ul>
     </details>}
   </div>;
+}
+
+export function CompletedPlans({tasks, renderRows}) {
+  const completed = tasks.filter((task) => task.done)
+    .sort((first, second) => (second.day || second.due || "").localeCompare(first.day || first.due || ""));
+  return <section className="panel" aria-labelledby="completed-plans-title">
+    <div className="panel-head">
+      <div><h2 id="completed-plans-title">완료한 할 일</h2><p>{completed.length}개</p></div>
+    </div>
+    {completed.length > 0 ? <ul className="task-list">{renderRows(completed)}</ul> :
+      <p className="empty"><Icon name="check" size={22}/>완료한 할 일이 없습니다.</p>}
+  </section>;
 }
 
 export function Timeline({blocks, tasks, categoryFor, open, selected, today}) {
@@ -151,20 +165,50 @@ export function MonthGrid({monthCells, today, month, itemsFor, selectDay, catego
   </section>;
 }
 
-export function Trash({tasks, filtered, categoryFor, error, onRestore, onDelete}) {
+export function Trash({tasks, filtered, categoryFor, error, onRestore, onDelete, onDeleteMany}) {
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const selected = tasks.filter((task) => selectedIds.has(task.id));
+  const allSelected = tasks.length > 0 && selected.length === tasks.length;
+
+  function toggleSelected(id) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
   return <section className="panel" aria-label="휴지통에 있는 일정">
     {error && <p className="form-error trash-error" role="alert">{error}</p>}
+    {tasks.length > 0 && <div className="panel-head trash-toolbar">
+      <label className="trash-select-all">
+        <input type="checkbox" checked={allSelected}
+          ref={(element) => { if (element) element.indeterminate = selected.length > 0 && !allSelected; }}
+          onChange={(event) => setSelectedIds(new Set(event.target.checked ? tasks.map((task) => task.id) : []))}/>
+        {filtered ? "표시된 항목 모두 선택" : "전체 선택"}
+      </label>
+      <button type="button" className="small-btn trash-bulk-delete" disabled={selected.length === 0}
+        onClick={() => onDeleteMany(selected)}>
+        <Icon name="trash" size={16}/>선택 삭제{selected.length > 0 ? ` (${selected.length})` : ""}
+      </button>
+    </div>}
     {tasks.length ? <ul className="task-list">{tasks.map((task) => {
       const category = categoryFor(task);
+      const checked = selectedIds.has(task.id);
+      const selectLabel = task.title + (task.day ? " (" + task.day + ")" : "") + " 선택";
       return <li key={task.id} className="task-row trash-row">
-        <div className="trash-task">
-          <strong>{task.title}</strong>
-          {(category || task.day || task.due) && <div className="task-meta">
-            {category && <span className="tag" data-tone={category.tone}>{category.name}</span>}
-            {task.day && <span>예정 {task.day}</span>}
-            {task.due && <span>마감 {task.due}</span>}
-          </div>}
-        </div>
+        <label className="trash-selection">
+          <input type="checkbox" aria-label={selectLabel} checked={checked} onChange={() => toggleSelected(task.id)}/>
+          <span className="trash-task">
+            <strong>{task.title}</strong>
+            {(category || task.day || task.due) && <span className="task-meta">
+              {category && <span className="tag" data-tone={category.tone}>{category.name}</span>}
+              {task.day && <span>예정 {task.day}</span>}
+              {task.due && <span>마감 {task.due}</span>}
+            </span>}
+          </span>
+        </label>
         <div className="trash-actions">
           <button type="button" className="small-btn" aria-label={task.title + " 복원"} onClick={() => onRestore(task.id)}>
             <Icon name="restore" size={16}/>복원
