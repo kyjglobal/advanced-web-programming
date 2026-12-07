@@ -1,20 +1,11 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { checkPassword, hashPassword } from "../auth/password.js";
+import { cookieName, digestSession, sessionHash } from "../auth/session.js";
 
-const cookieName = "planner_session";
 const sessionSeconds = 60 * 60 * 24 * 7;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
-
-function digest(token) {
-  return createHash("sha256").update(token).digest();
-}
-
-function sessionHash(req) {
-  const token = req.cookies[cookieName];
-  return typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token) ? digest(token) : undefined;
-}
 
 function credentials(body) {
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -32,20 +23,6 @@ export function createAuthRouter(store, {secureCookies = false} = {}) {
     standardHeaders: "draft-7",
     legacyHeaders: false,
     message: {message: "시도가 너무 많아요. 잠시 뒤 다시 시도해 주세요."},
-  });
-
-  router.use((req, res, next) => {
-    res.set("Cache-Control", "no-store");
-    if (req.method === "POST") {
-      const origin = req.get("origin");
-      if (origin && origin !== `${req.protocol}://${req.get("host")}`) {
-        return res.status(403).json({message: "이 페이지에서 요청을 다시 시도해 주세요."});
-      }
-      if (!req.is("application/json")) {
-        return res.status(415).json({message: "지원하지 않는 요청 형식이에요."});
-      }
-    }
-    next();
   });
 
   router.post("/register", limitAttempts, async (req, res) => {
@@ -74,7 +51,7 @@ export function createAuthRouter(store, {secureCookies = false} = {}) {
 
     const token = randomBytes(32).toString("base64url");
     const expiresAt = Math.floor(Date.now() / 1000) + sessionSeconds;
-    await store.createSession(digest(token), user.id, expiresAt, sessionHash(req));
+    await store.createSession(digestSession(token), user.id, expiresAt, sessionHash(req));
     res.cookie(cookieName, token, {...cookieOptions, maxAge: sessionSeconds * 1000});
     res.json({user: {id: user.id, displayName: user.displayName, email: user.email}});
   });

@@ -13,3 +13,10 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
   INDEX auth_sessions_expiry (expires_at),
   FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS user_plans (
+  user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  plan JSON NOT NULL,
+  revision INT UNSIGNED NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

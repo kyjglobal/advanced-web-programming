@@ -9,7 +9,7 @@ React 화면은 `src/`, Express API는 `server/`, MySQL 연결과 스키마는 `
    ```sql
    CREATE DATABASE IF NOT EXISTS planner CHARACTER SET utf8mb4;
    CREATE USER 'planner_app'@'127.0.0.1' IDENTIFIED BY 'CHANGE_ME';
-   GRANT SELECT, INSERT, DELETE, CREATE, REFERENCES ON planner.* TO 'planner_app'@'127.0.0.1';
+   GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, REFERENCES ON planner.* TO 'planner_app'@'127.0.0.1';
    ```
 
 2. 프로젝트 루트에 `.env.example`을 `.env`로 복사합니다. `DB_PASSWORD`에 같은 비밀번호를 입력하고, MySQL 포트나 계정이 다르면 해당 설정도 맞춥니다.
