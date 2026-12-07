@@ -5,6 +5,8 @@ import { useAccountSession } from "../features/auth/account-session";
 import CategoryWorkspace from "../features/categories/category-workspace";
 import { normalizeReminderDays } from "../features/reminders/deadline-reminders";
 import Editor from "./editor";
+import LocalPlanImport from "./local-plan-import";
+import { mergeBrowserPlan } from "./plan-import";
 import Icon from "../shared/ui/icons";
 import Journal from "../features/journal/journal";
 import ProjectWorkspace, { ProjectList } from "../features/projects/projects";
@@ -840,6 +842,14 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
         <button type="button" className="planner-nav-link" aria-current={managesProjects ? "page" : undefined}
           onClick={() => selectView("projects")}><Icon name="briefcase" size={19}/>프로젝트</button>
       </nav>
+      {user && <LocalPlanImport user={user} today={today} onImport={(source) => {
+        if (mergeBrowserPlan(data, source) === data) {
+          setNotice("가져올 새 항목이 없어요.");
+        } else {
+          setData((current) => mergeBrowserPlan(current, source));
+          setNotice("브라우저 계획을 현재 계정의 플래너에 추가했어요.");
+        }
+      }}/>}
       <p className="device-label">{user ? "내 계정에 저장됩니다." : "이 브라우저에 저장됩니다."}</p>
     </aside>
     <main className="page">
