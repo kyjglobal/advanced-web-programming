@@ -12,7 +12,8 @@ import SidebarNav from "./sidebar-nav";
 import Statistics from "../features/statistics/statistics";
 import { CATEGORY_TONES, categoryIcon, deleteCategory } from "../features/categories/category-data";
 import GoalCard from "../features/planner/goal-card";
-import { DayBoard, MonthGrid, Timeline } from "../features/planner/planner-views";
+import { DailyPlan, MonthlyPlan, WeeklyPlan } from "../features/planner/plan-period-views";
+import { DayBoard, MonthGrid } from "../features/planner/planner-views";
 import {
   applyScheduleMove, blocksForTaskMove, moveTimeError, movedBlocksOverlap, scheduledSubtaskKey, scheduleMoveCandidates,
 } from "../features/planner/schedule-data";
@@ -20,7 +21,7 @@ import { deleteProject } from "../features/projects/project-data";
 import { deleteTrashedTasks, isOnPersonalSchedule, recordPostponement, upsertTask } from "../features/tasks/task-data";
 import { AllTasks, CompletedPlans, ScheduledSubtaskRow, TaskRow, Trash } from "../features/tasks/task-views";
 import {
-  WEEKDAYS, compactDate, dateKey, duration, fromKey, isPlannerDate, minutesAt, shiftDate, weekRange, weekStart,
+  WEEKDAYS, compactDate, dateKey, fromKey, isPlannerDate, minutesAt, shiftDate, weekRange, weekStart,
 } from "../shared/lib/date";
 import usePlannerStorage from "./usePlannerStorage";
 import {
@@ -98,8 +99,6 @@ export default function Planner() {
   const week = Array.from({length: 7}, (_, index) => shiftDate(weekStart(day), index));
   const monthCells = Array.from({length: Math.ceil((monthStart.getDay() + monthLast.getDate()) / 7) * 7},
     (_, index) => shiftDate(monthStart, index - monthStart.getDay()));
-  const previousDay = shiftDate(day, -1);
-  const nextDay = shiftDate(day, 1);
   const yesterday = dateKey(shiftDate(fromKey(today), -1));
   const tomorrow = dateKey(shiftDate(fromKey(today), 1));
   const activeTasks = tasks.filter((task) => !task.canceled);
@@ -111,8 +110,6 @@ export default function Planner() {
   const unscheduledIds = new Set(tasks.filter((task) => task.canceled || !isOnPersonalSchedule(task)).map((task) => task.id));
   const activeBlocks = blocks.filter((block) => !unscheduledIds.has(block.task));
   const filteredBlocks = filter ? activeBlocks.filter((block) => visibleTasks.some((task) => task.id === block.task)) : activeBlocks;
-  const dayBlocks = filteredBlocks.filter((block) => block.day === selected)
-    .sort((a, b) => a.start.localeCompare(b.start));
   const monthGoals = goals.filter((goal) => goal.date.startsWith(selected.slice(0, 7)));
   const goalStart = {day: selected, week: dateKey(week[0]), month: dateKey(monthStart), year: year + "-01-01"}[goalPeriod];
   const goalEnd = {day: selected, week: dateKey(week[6]), month: dateKey(monthLast), year: year + "-12-31"}[goalPeriod];
@@ -155,15 +152,6 @@ export default function Planner() {
         .reduce((minutes, block) => minutes + minutesAt(block.end) - minutesAt(block.start), 0);
     }, 0);
   }
-
-  const dayItems = itemsFor(selected, true);
-  const daySubtasks = mode === "day" ? subtasksFor(selected) : [];
-  const preferredTask = dayItems.find((task) => task.goal && !task.done) ?? dayItems.find((task) => task.goal);
-  const linkedGoal = goals.find((goal) => goal.id === preferredTask?.goal);
-  const parentGoal = goals.find((goal) => goal.id === linkedGoal?.parent);
-  const dayItemCount = dayItems.length + daySubtasks.length;
-  const completedToday = dayItems.filter((task) => task.done).length + daySubtasks.filter(({subtask}) => subtask.done).length;
-  const plannedMinutes = minutesFor(dayItems, selected);
 
   function open(kind, fields = {}) {
     setError("");
@@ -894,48 +882,15 @@ export default function Planner() {
           isRoutine: selectedTasks.some((task) => activeRoutineFor(routines, task)),
         })}/>}
 
-      {mode === "day" && <>
-        {linkedGoal && <section className="goal-path panel" aria-label="연결된 목표">
-          <span className="path-name"><Icon name="target" size={18}/>목표 경로</span>
-          {parentGoal && <><button className="path-item" onClick={() => openGoalPeriod(parentGoal, "year")}>
-            <small>상위 목표</small><strong>{parentGoal.title}</strong></button><Icon name="right" size={17}/></>}
-          <button className="path-item" onClick={() => openGoalPeriod(linkedGoal, parentGoal ? "month" : "year")}>
-            <small>{parentGoal ? "하위 목표" : "목표"}</small><strong>{linkedGoal.title}</strong></button><Icon name="right" size={17}/>
-          <button className="path-item path-active" onClick={() => open("task", {id: preferredTask.id})}>
-            <small>{selected === today ? "오늘 할 일" : "연결된 할 일"}</small><strong>{preferredTask.title}</strong></button>
-        </section>}
-        <div className="day-toolbar">
-          <div className="week-strip" aria-label="선택한 주의 날짜">
-            {week.map((date) => {
-              const key = dateKey(date);
-              return <button key={key} aria-pressed={key === selected} aria-current={key === today ? "date" : undefined}
-                onClick={() => setSelected(key)}><span>{WEEKDAYS[date.getDay()]}</span><strong>{date.getDate()}</strong></button>;
-            })}
-          </div>
-          <div className="day-summary"><span><Icon name="clock" size={16}/>예정 <b>{duration(plannedMinutes)}</b></span>
-            <span><Icon name="check" size={16}/>완료 <b>{completedToday}/{dayItemCount}</b></span>
-            <button type="button" className="small-btn" onClick={() => setMode("review")}><Icon name="journal" size={16}/>일기 쓰기</button>
-          </div>
-        </div>
-        <div className="dashboard">
-          <div className="dashboard-days">
-            {renderDayBoard(day, dayItems, daySubtasks)}
-            <div className="dashboard-adjacent">
-              {renderDayBoard(previousDay)}
-              {renderDayBoard(nextDay)}
-            </div>
-          </div>
-          <Timeline key={selected} blocks={dayBlocks} tasks={activeTasks} categoryFor={categoryFor} open={open} selected={selected} today={today}/>
-        </div>
-      </>}
+      {mode === "day" && <DailyPlan day={day} today={today} week={week} tasks={activeTasks} goals={goals}
+        itemsFor={itemsFor} subtasksFor={subtasksFor} minutesFor={minutesFor} renderDayBoard={renderDayBoard}
+        blocks={filteredBlocks} categoryFor={categoryFor} open={open} onSelectDate={setSelected}
+        onOpenGoal={openGoalPeriod} onWriteJournal={() => setMode("review")}/>}
 
-      {mode === "week" && <div className="weekly-board">{week.map((date) => renderDayBoard(date))}</div>}
+      {mode === "week" && <WeeklyPlan week={week} renderDayBoard={renderDayBoard}/>}
 
-      {mode === "month" && <>
-        <MonthGrid monthCells={monthCells} today={today} month={month} itemsFor={monthItemsFor} selectDay={selectDay} categoryFor={categoryFor}/>
-        <section className="goals"><h2>이달 목표</h2>{monthGoals.length ? monthGoals.map((goal) => goalCard(goal, true)) :
-          <p className="empty">이달에 등록된 목표가 없습니다.</p>}</section>
-      </>}
+      {mode === "month" && <MonthlyPlan monthCells={monthCells} today={today} month={month} itemsFor={monthItemsFor}
+        selectDay={selectDay} categoryFor={categoryFor} goals={monthGoals} renderGoalCard={goalCard}/>}
       {mode === "year" && <section className="goals annual" aria-label="선택한 기간의 목표">
         {periodGoals.length ? periodGoals.filter((goal) => !periodGoals.some((parent) => parent.id === goal.parent)).map((goal) =>
           <div className="goal-group" key={goal.id}>{goalCard(goal, Boolean(goal.parent))}
