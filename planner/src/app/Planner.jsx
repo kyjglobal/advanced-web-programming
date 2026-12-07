@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import AccountActions from "../features/auth/account-actions";
 import CategoryWorkspace from "../features/categories/category-workspace";
 import { normalizeReminderDays } from "../features/reminders/deadline-reminders";
 import Editor from "./editor";
@@ -784,9 +785,7 @@ export default function Planner() {
         <ReminderCenter tasks={tasks} routines={routines} today={today} onOpenTask={(id) => open("task", {id})}/>
         <button className="icon-btn outline" aria-label={theme === "dark" ? "라이트 테마" : "다크 테마"}
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}><Icon name={theme === "dark" ? "sun" : "moon"} size={19}/></button>
-        <a href="/login" className="small-btn account-entry" aria-label="로그인">
-          <Icon name="user" size={18}/><span>로그인</span>
-        </a>
+        <AccountActions/>
       </div>
     </header>
     <aside className="sidebar">

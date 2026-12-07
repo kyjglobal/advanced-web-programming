@@ -14,9 +14,15 @@
 .account-status, .account-switch { color: var(--muted); font-size: .875rem; }
 .account-switch { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
 .account-switch a { color: var(--primary-text); font-weight: 650; text-underline-offset: 3px; }
+.account-session { position: relative; display: flex; align-items: center; gap: 6px; }
+.account-name { max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; }
+.account-session-error {
+  position: absolute; top: 100%; right: 0; width: min(240px, 70vw); padding: 8px;
+  background: var(--canvas); border: 1px solid var(--line); border-radius: 8px;
+}
 
 @media (max-width: 640px) {
   .account-entry { min-width: 44px; min-height: 44px; padding-inline: 0; }
-  .account-entry > span { display: none; }
+  .account-entry > span, .account-name { display: none; }
   .account-main { place-items: start center; }
 }

@@ -5,11 +5,18 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:api": "node --env-file-if-exists=.env --watch server/index.js",
+    "db:local": "node --env-file-if-exists=.env server/db/local.js",
+    "db:init": "node --env-file-if-exists=.env server/db/init.js",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "mysql2": "^3.26.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
