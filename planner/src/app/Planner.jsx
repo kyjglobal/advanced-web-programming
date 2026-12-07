@@ -19,7 +19,7 @@ import { AllTasks, CompletedPlans, ScheduledSubtaskRow, TaskRow, Trash } from ".
 import {
   WEEKDAYS, compactDate, dateKey, duration, fromKey, isPlannerDate, minutesAt, shiftDate, weekRange, weekStart,
 } from "../shared/lib/date";
-import { STORAGE_KEY, examplePlan, readPlan } from "./planner-data";
+import usePlannerStorage from "./usePlannerStorage";
 import {
   endRoutineSeries, isRoutineFrequency, listRoutineSeries, nextRoutineTasks,
   resolveTask, routineOccursOn, routineSubtaskParentsOn, routineTasksOn, saveRoutineSettings, stopRoutine,
@@ -93,20 +93,7 @@ function scheduledSubtaskKey(task, subtask) {
 export default function Planner() {
   const [today, setToday] = useState(() => dateKey(new Date()));
   const [selected, setSelected] = useState(today);
-  const [data, setData] = useState(() => {
-    try {
-      return readPlan(localStorage.getItem(STORAGE_KEY), today);
-    } catch {
-      return examplePlan(today);
-    }
-  });
-  const [theme, setTheme] = useState(() => {
-    try {
-      return localStorage.getItem("gyeol-theme") === "dark" ? "dark" : "light";
-    } catch {
-      return "light";
-    }
-  });
+  const {data, setData, theme, setTheme} = usePlannerStorage(today);
   const [mode, setMode] = useState("day");
   const [goalPeriod, setGoalPeriod] = useState("year");
   const [focusInbox, setFocusInbox] = useState(0);
@@ -137,15 +124,6 @@ export default function Planner() {
       document.removeEventListener("visibilitychange", syncToday);
     };
   }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      localStorage.setItem("gyeol-theme", theme);
-    } catch {
-      // Storage may be unavailable in a restricted browser.
-    }
-  }, [data, theme]);
 
   useEffect(() => {
     if (mode === "categories" || mode === "projects") workspaceHeading.current?.focus();
