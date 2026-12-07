@@ -13,7 +13,7 @@ export function Timeline({blocks, tasks, categoryFor, open, selected, today}) {
     </div>
     <div className="timeline-scroll" tabIndex={0} aria-label="시간대별 일정" ref={(element) => {
       if (element && !element.dataset.positioned) {
-        element.scrollTop = 8 * 48;
+        element.scrollTop = 8 * (element.querySelector(".hour")?.offsetHeight ?? 0);
         element.dataset.positioned = "true";
       }
     }}>
@@ -26,7 +26,7 @@ export function Timeline({blocks, tasks, categoryFor, open, selected, today}) {
           const label = block.start + "–" + block.end;
           const titleWithTime = title + " " + label;
           return <div className="block" data-tone={categoryFor(task)?.tone ?? "blue"} key={block.id}
-            style={{top: minutesAt(block.start) * 48 / 60 + 6, height: Math.max(22, (minutesAt(block.end) - minutesAt(block.start)) * 48 / 60 - 2)}}>
+            style={{"--block-start": minutesAt(block.start) / 60, "--block-duration": (minutesAt(block.end) - minutesAt(block.start)) / 60}}>
             <button type="button" className="block-open" onClick={() => open("block", block)} title={titleWithTime}>
               <strong>{title}</strong><small>{label}</small>
             </button>

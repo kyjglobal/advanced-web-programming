@@ -431,12 +431,14 @@ input[type="checkbox"] { accent-color: var(--primary); cursor: pointer; }
 .empty { display: flex; align-items: center; gap: 7px; padding: 18px 14px; color: var(--muted); font-size: .875rem; }
 .timeline-panel { position: relative; }
 .timeline-scroll { height: 402px; overflow: auto; scrollbar-color: var(--line-strong) var(--sunken); margin: 0 5px 5px 0; }
-.timeline { position: relative; padding: 6px 8px 0; }
-.hour { display: flex; align-items: flex-start; gap: 6px; height: 48px; color: var(--muted); font-size: .75rem; }
-.hour span { width: 39px; text-align: right; line-height: 14px; font-variant-numeric: tabular-nums; flex: none; }
-.hour i { margin-top: 7px; border-top: 1px solid var(--line); flex: 1; }
+.timeline { --timeline-hour: 48px; --timeline-start: 13px; position: relative; padding: var(--timeline-start) 8px 0; }
+.hour { display: flex; align-items: flex-start; gap: 6px; height: var(--timeline-hour); color: var(--muted); font-size: .75rem; }
+.hour span { width: 39px; text-align: right; line-height: 14px; transform: translateY(-50%); font-variant-numeric: tabular-nums; flex: none; }
+.hour i { border-top: 1px solid var(--line); flex: 1; }
 .block {
   position: absolute; left: 56px; right: 10px; display: flex; align-items: stretch;
+  top: calc(var(--timeline-start) + var(--timeline-hour) * var(--block-start));
+  height: calc(var(--timeline-hour) * var(--block-duration));
   gap: 2px; padding: 0 2px 0 5px; overflow: hidden;
   color: var(--tone-ink, var(--primary-text)); background: var(--tone-bg, var(--primary-soft));
   border: 0; border-left: 3px solid var(--tone-edge, var(--primary)); border-radius: 5px;
