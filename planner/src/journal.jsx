@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import Icon from "./icons";
 import {
   hasJournalEntry, journalCalendarRows, journalEntries, journalKey, journalPageEntries,
-  journalPageKey, journalPageLabel, journalPeriodLabel, journalReferences, shiftJournalPage,
+  journalPageKey, journalPageLabel, journalPeriodLabel, journalReferences, journalTextParts, shiftJournalPage,
 } from "./journal-data";
 import { WEEKDAYS, dateKey, fromKey, shiftDate } from "./planner-data";
 
@@ -88,6 +88,12 @@ function EntryPreview({entry, icon}) {
   </>;
 }
 
+function JournalText({value}) {
+  return journalTextParts(value).map(({text, href, offset}) => href
+    ? <a key={offset} href={href} target="_blank" rel="noopener noreferrer">{text}</a>
+    : text);
+}
+
 function JournalReferences({scope, entryKey, journal}) {
   const {references, empty} = SCOPES[scope];
   const entries = journalReferences(journal, scope, entryKey);
@@ -96,7 +102,7 @@ function JournalReferences({scope, entryKey, journal}) {
     {entries.length > 0 ? <ul className="journal-reference-list">
       {entries.map((entry) => <li key={entry.key}><details>
         <summary className="journal-reference-entry"><EntryPreview entry={entry} icon="right"/></summary>
-        <p className="journal-reference-content">{journal[entry.scope][entry.key]}</p>
+        <p className="journal-reference-content"><JournalText value={journal[entry.scope][entry.key]}/></p>
       </details></li>)}
     </ul> : <p className="empty">{empty}</p>}
   </details>;
@@ -115,13 +121,41 @@ function JournalArchive({entries, onOpen}) {
   </section>;
 }
 
-export default function Journal({today, initialDate, journal, onChange, renderPlanContext}) {
+export default function Journal({today, initialDate, journal, drafts, onDraftChange, onSave, renderPlanContext}) {
   const [scope, setScope] = useState("daily");
   const [anchor, setAnchor] = useState(initialDate);
   const [page, setPage] = useState(() => journalPageKey("daily", initialDate));
   const [showArchive, setShowArchive] = useState(false);
-  const focusEditor = useRef(false);
+  const focusEntry = useRef(null);
   const selected = journalKey(scope, anchor);
+  const entryId = `${scope}:${selected}`;
+  const value = journal[scope][selected] ?? "";
+  const draft = drafts.get(entryId);
+  const editing = draft !== undefined;
+  const placeholder = SCOPES[scope].placeholder;
+  const entryText = draft ?? value;
+  const hasText = hasJournalEntry(entryText);
+
+  function focusOnTransition(element) {
+    if (element && focusEntry.current) {
+      const options = focusEntry.current;
+      focusEntry.current = null;
+      element.focus(options);
+    }
+  }
+
+  function startEditing() {
+    focusEntry.current = {preventScroll: true};
+    onDraftChange(entryId, value);
+  }
+
+  function saveEntry(event) {
+    event.preventDefault();
+    if (!editing) return;
+    focusEntry.current = {preventScroll: true};
+    onSave(scope, selected, draft);
+    onDraftChange(entryId, undefined);
+  }
 
   function selectScope(nextScope) {
     if (nextScope === scope) return;
@@ -135,7 +169,7 @@ export default function Journal({today, initialDate, journal, onChange, renderPl
   }
 
   function openSavedEntry(key) {
-    focusEditor.current = true;
+    focusEntry.current = {};
     selectPeriod(scope === "weekly" ? dateKey(shiftDate(fromKey(key), 3)) : key);
     setShowArchive(false);
   }
@@ -160,21 +194,27 @@ export default function Journal({today, initialDate, journal, onChange, renderPl
           onCurrent={() => {setAnchor(today); setPage(journalPageKey(scope, today));}}/>
         <div className="journal-detail">
           <section className="panel journal-editor" aria-labelledby="journal-period-title">
-            <div className="panel-head">
-              <h2 id="journal-period-title" aria-live="polite">{journalPeriodLabel(scope, selected)}</h2>
-            </div>
-            <div className="journal-editor-body">
-              <textarea aria-labelledby="journal-period-title" aria-describedby="journal-save-note"
-                placeholder={SCOPES[scope].placeholder} value={journal[scope][selected] ?? ""}
-                ref={(element) => {
-                  if (element && focusEditor.current) {
-                    focusEditor.current = false;
-                    element.focus();
-                  }
-                }}
-                onChange={(event) => onChange(scope, selected, event.target.value)}/>
-              <small id="journal-save-note">입력 내용은 이 브라우저에 자동 저장됩니다.</small>
-            </div>
+            <form onSubmit={saveEntry}>
+              <div className="panel-head">
+                <h2 id="journal-period-title" aria-live="polite">{journalPeriodLabel(scope, selected)}</h2>
+                <div className="journal-editor-actions">
+                  <button type="button" className="small-btn journal-editor-action" disabled={editing}
+                    ref={editing ? null : focusOnTransition} onClick={startEditing}>수정하기</button>
+                  <button type="submit" className="primary journal-editor-action" disabled={!editing}>저장하기</button>
+                </div>
+              </div>
+              <div className="journal-editor-body">
+                <div className="journal-editor-field" data-editing={editing}>
+                  <p className="journal-entry-body" data-empty={!hasText} onClick={(event) => {
+                    if (!event.target.closest("a[href]")) startEditing();
+                  }}>
+                    {hasText ? (editing ? entryText : <JournalText value={entryText}/>) : placeholder}
+                  </p>
+                  {editing && <textarea aria-labelledby="journal-period-title" placeholder={placeholder} value={draft}
+                    ref={focusOnTransition} onChange={(event) => onDraftChange(entryId, event.target.value)}/>}
+                </div>
+              </div>
+            </form>
           </section>
           {scope !== "daily" && <JournalReferences key={"entries-" + scope + "-" + selected}
             scope={scope} entryKey={selected} journal={journal}/>}

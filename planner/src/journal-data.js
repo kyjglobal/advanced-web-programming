@@ -72,6 +72,30 @@ export function hasJournalEntry(value) {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+export function journalTextParts(value) {
+  const parts = [];
+  let start = 0;
+  for (const match of value.matchAll(/(?:\bhttps?:\/\/|(?<![\w@./])www\.)[^\s<>"']+/gi)) {
+    let text = match[0].replace(/[.,;:!?、。！？）】」]+$/u, "");
+    while (text.endsWith(")") && text.split(")").length > text.split("(").length) {
+      text = text.slice(0, -1);
+    }
+    let url;
+    try {
+      url = new URL(/^www\./i.test(text) ? "https://" + text : text);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") continue;
+
+    parts.push({text: value.slice(start, match.index), offset: start});
+    parts.push({text, href: url.href, offset: match.index});
+    start = match.index + text.length;
+  }
+  parts.push({text: value.slice(start), offset: start});
+  return parts;
+}
+
 function journalEntry(scope, key, value) {
   return {
     key,

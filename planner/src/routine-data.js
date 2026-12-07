@@ -1,6 +1,4 @@
-import { dateKey, fromKey, shiftDate } from "./planner-data.js";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { dateKey, daysBetween, fromKey, shiftDate } from "./planner-data.js";
 
 export const ROUTINE_FREQUENCIES = {
   daily: "매일",
@@ -14,10 +12,6 @@ export function isRoutineFrequency(value) {
 
 export function isPlannerDate(value) {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && dateKey(fromKey(value)) === value;
-}
-
-function daysBetween(first, last) {
-  return (Date.parse(last + "T00:00:00Z") - Date.parse(first + "T00:00:00Z")) / DAY_MS;
 }
 
 function shiftKey(key, days) {
@@ -47,6 +41,15 @@ function firstOnOrAfter(routine, key) {
   return monthly < key ? monthlyOccurrence(anchor, key, 1) : monthly;
 }
 
+function lastOnOrBefore(routine, key) {
+  if (!isPlannerDate(key) || key < routine.start) return "";
+  if (routine.frequency === "daily") return key;
+  if (routine.frequency === "weekly") return shiftKey(key, -(daysBetween(routine.start, key) % 7));
+  const anchor = monthlyAnchor(routine);
+  const monthly = monthlyOccurrence(anchor, key);
+  return monthly > key ? monthlyOccurrence(anchor, key, -1) : monthly;
+}
+
 function isUsableRoutine(routine) {
   return typeof routine?.id === "string" && routine.id.length > 0 &&
     isRoutineFrequency(routine.frequency) && isPlannerDate(routine.start) &&
@@ -69,9 +72,18 @@ function deadlineOffset(routine) {
   return isPlannerDate(routine.template.due) ? daysBetween(routine.start, routine.template.due) : null;
 }
 
+function shiftSubtaskDates(subtasks, from, to) {
+  if (!Array.isArray(subtasks)) return [];
+  return subtasks.map((subtask) => {
+    if (!isPlannerDate(subtask.day)) return subtask;
+    const day = shiftKey(to, daysBetween(from, subtask.day));
+    return {...subtask, day: isPlannerDate(day) ? day : ""};
+  });
+}
+
 function virtualTask(routine, key, offset) {
   const due = offset === null ? "" : shiftKey(key, offset);
-  const subtasks = Array.isArray(routine.template.subtasks) ? routine.template.subtasks : [];
+  const subtasks = shiftSubtaskDates(routine.template.subtasks, routine.start, key);
   return {
     ...routine.template,
     id: routine.id + ":" + key,
@@ -149,6 +161,48 @@ export function routineTasksOn(routines, tasks, key) {
       if (routineOccursOn(routine, nominal) && !isSkipped(routine, nominal) &&
           !overrides.has(routine.id + ":" + nominal)) {
         matches.push(virtualTask(routine, nominal, offset));
+      }
+    }
+  }
+  return matches;
+}
+
+export function latestVirtualRoutineDeadline(routine, tasks, firstDue, lastDue) {
+  if (!isUsableRoutine(routine)) return undefined;
+  const offset = deadlineOffset(routine);
+  if (offset === null) return undefined;
+
+  const lastDate = shiftDate(fromKey(lastDue), -offset);
+  const previousEnd = routine.end && shiftDate(fromKey(routine.end), -1);
+  const upper = dateKey(previousEnd && previousEnd < lastDate ? previousEnd : lastDate);
+  if (!isPlannerDate(upper) || upper < routine.start) return undefined;
+
+  const overrides = new Set(tasks.filter((task) => task.routineId === routine.id).map((task) => task.routineDate));
+  let nominal = lastOnOrBefore(routine, upper);
+  while (isInRange(routine, nominal)) {
+    const due = shiftKey(nominal, offset);
+    if (!isPlannerDate(due) || due < firstDue) return undefined;
+    if (!isSkipped(routine, nominal) && !overrides.has(nominal)) return virtualTask(routine, nominal, offset);
+    nominal = lastOnOrBefore(routine, shiftKey(nominal, -1));
+  }
+  return undefined;
+}
+
+export function routineSubtaskParentsOn(routines, tasks, key) {
+  if (!isPlannerDate(key)) return [];
+  const datedRules = routines.filter((routine) => isUsableRoutine(routine) &&
+    Array.isArray(routine.template.subtasks) && routine.template.subtasks.some((subtask) => isPlannerDate(subtask.day)));
+  if (!datedRules.length) return [];
+
+  const overrides = actualSlots(tasks);
+  const matches = [];
+  for (const routine of datedRules) {
+    const nominalDates = new Set(routine.template.subtasks.filter((subtask) => isPlannerDate(subtask.day)).map((subtask) =>
+      shiftKey(key, -daysBetween(routine.start, subtask.day))));
+    for (const nominal of nominalDates) {
+      if (routineOccursOn(routine, nominal) && !isSkipped(routine, nominal) &&
+          !overrides.has(routine.id + ":" + nominal)) {
+        matches.push(virtualTask(routine, nominal, deadlineOffset(routine)));
       }
     }
   }
@@ -251,6 +305,7 @@ export function saveRoutineSettings(routines, tasks, {id, sourceId, title, categ
   const offset = source ? deadlineOffset(source) : null;
   const due = offset === null ? "" : shiftKey(start, offset);
   template.due = isPlannerDate(due) ? due : "";
+  if (source) template.subtasks = shiftSubtaskDates(template.subtasks, source.start, start);
   const rule = {id, seriesId: seriesId(source) ?? id, frequency, start, template};
   if (!sourceId) {
     const task = virtualTask(rule, start, null);

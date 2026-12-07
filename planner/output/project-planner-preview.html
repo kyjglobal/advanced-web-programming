@@ -1,0 +1,318 @@
+<div id="project-planner-preview" class="viz-dotted-background" lang="ko">
+  <section class="planner-preview" aria-labelledby="planner-preview-title">
+    <header class="project-heading">
+      <h2 id="planner-preview-title">플래너 개발</h2>
+      <nav aria-label="프로젝트 보기" class="project-nav">
+        <button type="button" data-view="plan" aria-controls="planner-preview-plan" aria-pressed="true">플랜</button>
+        <button type="button" data-view="tasks" aria-controls="planner-preview-tasks" aria-pressed="false">할 일</button>
+      </nav>
+    </header>
+    <div id="planner-preview-plan" class="project-content">
+      <div class="plan-blocks"></div>
+      <div class="add-block">
+        <button type="button" class="add-button" aria-expanded="false" aria-controls="planner-preview-block-types">
+          <span aria-hidden="true">＋</span> 블록 추가
+        </button>
+        <div id="planner-preview-block-types" class="block-types" hidden>
+          <button type="button" data-add="note">메모</button>
+          <button type="button" data-add="tasks">할 일 목록</button>
+        </div>
+      </div>
+    </div>
+    <div id="planner-preview-tasks" class="project-content" hidden>
+      <section class="plan-block">
+        <div class="block-heading"><h3>전체 할 일</h3></div>
+        <div data-task-list="all"></div>
+      </section>
+    </div>
+  </section>
+</div>
+
+<style>
+  #project-planner-preview {
+    --page: light-dark(#fff, #202020);
+    --surface: light-dark(#fafafa, #282828);
+    --ink: light-dark(#232427, #f2f2f1);
+    --subtle: light-dark(#60636b, #bcbec3);
+    --line: light-dark(#dedfe2, #454547);
+    --hover: light-dark(#eeeef1, #343438);
+    --blue: light-dark(#155eaa, #79bdff);
+    --blue-soft: light-dark(#e9f3ff, #173754);
+    --check: light-dark(#087757, #75d6ad);
+    box-sizing: border-box;
+    padding: clamp(8px, 3vw, 22px);
+    font: 14px/1.45 system-ui, sans-serif;
+    color: var(--ink);
+  }
+  #project-planner-preview *, #project-planner-preview *::before, #project-planner-preview *::after { box-sizing: border-box; }
+  #project-planner-preview .planner-preview { border: 1px solid var(--line); border-radius: 12px; background: var(--page); }
+  #project-planner-preview .project-heading { padding: 17px clamp(10px, 3vw, 22px) 0; border-bottom: 1px solid var(--line); }
+  #project-planner-preview h2, #project-planner-preview h3 { color: var(--ink); margin: 0; }
+  #project-planner-preview h2 { font-size: 22px; font-weight: 700; }
+  #project-planner-preview h3 { font-size: 14px; font-weight: 650; }
+  #project-planner-preview .project-nav { display: flex; gap: 6px; margin: 10px 0 8px; }
+  #project-planner-preview button, #project-planner-preview select, #project-planner-preview textarea, #project-planner-preview input { font: inherit; }
+  #project-planner-preview button { padding: 5px 10px; min-height: 30px; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 6px; }
+  #project-planner-preview button:hover:enabled { background: var(--hover); }
+  #project-planner-preview .project-nav button[aria-pressed="true"] { color: var(--blue); background: var(--blue-soft); font-weight: 650; }
+  #project-planner-preview .project-content { padding: 13px clamp(10px, 3vw, 22px) 16px; }
+  #project-planner-preview .plan-blocks { display: grid; gap: 9px; }
+  #project-planner-preview .plan-block { min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  #project-planner-preview .block-heading, #project-planner-preview .add-block, #project-planner-preview .block-types {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #project-planner-preview .block-heading { justify-content: space-between; margin-bottom: 5px; }
+  #project-planner-preview .note-actions { display: flex; gap: 5px; }
+  #project-planner-preview .note-actions button { white-space: nowrap; color: var(--subtle); }
+  #project-planner-preview .note-actions button:disabled { opacity: 0.55; }
+  #project-planner-preview .note-actions [data-save-note]:enabled { color: var(--blue); background: var(--blue-soft); }
+  #project-planner-preview select {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--ink);
+    background: var(--page);
+    padding: 3px;
+    min-height: 30px;
+  }
+  #project-planner-preview .note-field { position: relative; }
+  #project-planner-preview .note-field :is(textarea, .note-content) {
+    padding: 6px 8px; border: 1px solid transparent; border-radius: 6px;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  #project-planner-preview .note-field textarea {
+    position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; margin: 0; resize: none;
+    border-color: var(--line); color: var(--ink); background: var(--page);
+  }
+  #project-planner-preview .note-content { min-height: 2em; cursor: text; }
+  #project-planner-preview .note-content::after { content: "\200b"; }
+  #project-planner-preview [data-editing="true"] .note-content { visibility: hidden; }
+  #project-planner-preview .note-content:hover { background: var(--hover); }
+  #project-planner-preview .note-content a { color: var(--blue); text-decoration: underline; }
+  #project-planner-preview .note-content[data-empty] { color: var(--subtle); }
+  #project-planner-preview .task-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; min-height: 32px; }
+  #project-planner-preview .task-row + .task-row { border-top: 1px solid var(--line); }
+  #project-planner-preview .task-row input { accent-color: var(--check); flex: 0 0 15px; width: 15px; height: 15px; margin: 0; }
+  #project-planner-preview .task-row span { flex: 1; min-width: 0; }
+  #project-planner-preview .task-row time, #project-planner-preview .task-count, #project-planner-preview .empty-tasks { color: var(--subtle); font-size: 12px; }
+  #project-planner-preview .task-row time { white-space: nowrap; }
+  #project-planner-preview .task-row input:checked + span { color: var(--subtle); }
+  #project-planner-preview .task-count, #project-planner-preview .empty-tasks { margin: 5px 0 0; }
+  #project-planner-preview .add-block { margin-top: 8px; }
+  #project-planner-preview .add-button { color: var(--blue); font-weight: 650; }
+  #project-planner-preview .block-types button { border-color: var(--line); background: var(--surface); }
+  #project-planner-preview [hidden] { display: none; }
+  @media (pointer: coarse) {
+    #project-planner-preview button, #project-planner-preview select, #project-planner-preview .task-row { min-height: 44px; }
+    #project-planner-preview select, #project-planner-preview textarea, #project-planner-preview .note-content { font-size: 16px; }
+  }
+</style>
+
+<script>
+  (() => {
+    const root = document.getElementById('project-planner-preview');
+    const plan = root.querySelector('.plan-blocks');
+    const addButton = root.querySelector('.add-button');
+    const blockTypes = root.querySelector('.block-types');
+    const weekEnd = '2026-12-13';
+    const dueSoonEnd = '2026-12-10';
+    const tasks = [
+      { id: 'move', title: '날짜 이동 점검', due: '2026-12-08', done: false },
+      { id: 'routine', title: '반복 종료 확인', due: '2026-12-09', done: true },
+      { id: 'mobile', title: '모바일 화면 검증', due: '2026-12-11', done: false },
+      { id: 'share', title: '공유 범위 정리', due: '2026-12-16', done: false },
+    ];
+    const filters = {
+      week: { label: '이번 주', match: (task) => task.due >= '2026-12-07' && task.due <= weekEnd },
+      soon: { label: '마감 임박', match: (task) => !task.done && task.due >= '2026-12-07' && task.due <= dueSoonEnd },
+      open: { label: '미완료', match: (task) => !task.done },
+      all: { label: '전체', match: () => true },
+    };
+    const blockNames = { note: '메모', tasks: '할 일 목록' };
+    const notePlaceholder = '메모를 적어 보세요.';
+    const blocks = [
+      { id: 1, type: 'note', value: '작은 화면에서도 오늘 할 일을 쉽게 확인할 수 있도록 검증한다.\n테스트 페이지 https://example.com' },
+      { id: 2, type: 'tasks', filter: 'week' },
+    ];
+    let nextBlockId = 3;
+
+    function updateNote(section, block) {
+      const editor = section.querySelector('textarea');
+      const memo = section.querySelector('.note-content');
+      const editing = block.draft !== undefined;
+      section.dataset.editing = String(editing);
+      editor.hidden = !editing;
+      section.querySelector('[data-edit-note]').disabled = editing;
+      section.querySelector('[data-save-note]').disabled = !editing;
+      if (editing) {
+        editor.value = block.draft;
+        memo.textContent = block.draft.trim() ? block.draft : notePlaceholder;
+        return;
+      }
+
+      memo.replaceChildren();
+      memo.toggleAttribute('data-empty', !block.value.trim());
+      if (!block.value.trim()) {
+        memo.textContent = notePlaceholder;
+        return;
+      }
+
+      let offset = 0;
+      for (const match of block.value.matchAll(/(?:\bhttps:\/\/|(?<![\w@./])www\.)[^\s<>"']+/gi)) {
+        let label = match[0].replace(/[.,;:!?、。！？）】」]+$/u, '');
+        while (label.endsWith(')') && label.split(')').length > label.split('(').length) {
+          label = label.slice(0, -1);
+        }
+        const address = /^https:\/\//i.test(label) ? label : `https://${label}`;
+        let url;
+        try {
+          url = new URL(address);
+        } catch {
+          continue;
+        }
+        const link = document.createElement('a');
+        link.href = url.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = label;
+        memo.append(block.value.slice(offset, match.index), link);
+        offset = match.index + label.length;
+      }
+      memo.append(block.value.slice(offset));
+    }
+
+    function noteBlock(section) {
+      return blocks.find(({ id }) => id === Number(section.dataset.block));
+    }
+
+    function editNote(section) {
+      const block = noteBlock(section);
+      block.draft = block.value;
+      updateNote(section, block);
+      section.querySelector('textarea').focus({ preventScroll: true });
+    }
+
+    function updateTaskList(list) {
+      const visibleTasks = tasks.filter(filters[list.dataset.taskList].match);
+      const rows = visibleTasks.map((task) => {
+        const [, month, day] = task.due.split('-').map(Number);
+        return `<label class="task-row">
+          <input type="checkbox" data-task="${task.id}" ${task.done ? 'checked' : ''}>
+          <span>${task.title}</span><time datetime="${task.due}">${month}/${day} 마감</time>
+        </label>`;
+      });
+      const count = visibleTasks.filter((task) => task.done).length;
+      list.innerHTML = rows.join('') || '<p class="empty-tasks">표시할 할 일이 없어요.</p>';
+      list.insertAdjacentHTML('beforeend', `<p class="task-count" aria-live="polite">${count}/${visibleTasks.length} 완료</p>`);
+    }
+
+    function renderPlan() {
+      plan.innerHTML = blocks.map((block) => {
+        const name = blockNames[block.type];
+        const headerAction = block.type === 'tasks'
+          ? `<select aria-label="할 일 표시 범위" data-filter>${Object.entries(filters).map(([key, option]) =>
+            `<option value="${key}" ${key === block.filter ? 'selected' : ''}>${option.label}</option>`).join('')}</select>`
+          : `<div class="note-actions">
+            <button type="button" data-edit-note>수정하기</button>
+            <button type="button" data-save-note disabled>저장하기</button>
+          </div>`;
+        const fields = {
+          note: `<div class="note-field">
+            <div class="note-content"></div>
+            <textarea aria-label="메모 내용" placeholder="메모나 https:// 링크를 적어 보세요" hidden></textarea>
+          </div>`,
+          tasks: `<div data-task-list="${block.filter}"></div>`,
+        };
+        return `<section class="plan-block" data-block="${block.id}">
+          <div class="block-heading">
+            <h3>${name}</h3>
+            ${headerAction}
+          </div>
+          ${fields[block.type]}
+        </section>`;
+      }).join('');
+
+      for (const section of plan.querySelectorAll('[data-block]')) {
+        const block = blocks.find(({ id }) => id === Number(section.dataset.block));
+        if (block.type === 'note') updateNote(section, block);
+      }
+      plan.querySelectorAll('[data-task-list]').forEach(updateTaskList);
+    }
+
+    function showBlockChoices(open) {
+      addButton.setAttribute('aria-expanded', String(open));
+      blockTypes.hidden = !open;
+    }
+
+    root.addEventListener('click', (event) => {
+      const memo = event.target.closest('.note-content');
+      if (memo && !event.target.closest('a')) {
+        editNote(memo.closest('[data-block]'));
+        return;
+      }
+      const button = event.target.closest('button');
+      if (!button || button.disabled) return;
+
+      if (button.dataset.view) {
+        root.querySelectorAll('[data-view]').forEach((view) => {
+          const selected = view === button;
+          view.setAttribute('aria-pressed', String(selected));
+          document.getElementById(view.getAttribute('aria-controls')).hidden = !selected;
+        });
+      } else if (button === addButton) {
+        showBlockChoices(blockTypes.hidden);
+      } else if (button.dataset.add) {
+        const type = button.dataset.add;
+        const block = type === 'note'
+          ? { id: nextBlockId++, type, value: '', draft: '' }
+          : { id: nextBlockId++, type, filter: 'week' };
+        blocks.push(block);
+        showBlockChoices(false);
+        renderPlan();
+        plan.lastElementChild.querySelector('textarea, select').focus();
+      } else if (button.hasAttribute('data-edit-note')) {
+        editNote(button.closest('[data-block]'));
+      } else if (button.hasAttribute('data-save-note')) {
+        const section = button.closest('[data-block]');
+        const block = noteBlock(section);
+        block.value = section.querySelector('textarea').value;
+        delete block.draft;
+        updateNote(section, block);
+        section.querySelector('[data-edit-note]').focus({ preventScroll: true });
+      }
+    });
+
+    root.addEventListener('input', (event) => {
+      const field = event.target;
+      if (!field.matches('textarea')) return;
+      const section = field.closest('[data-block]');
+      noteBlock(section).draft = field.value;
+      section.querySelector('.note-content').textContent = field.value.trim() ? field.value : notePlaceholder;
+    });
+
+    root.addEventListener('change', (event) => {
+      const field = event.target;
+      if (field.matches('[data-filter]')) {
+        const section = field.closest('[data-block]');
+        const block = blocks.find(({ id }) => id === Number(section.dataset.block));
+        const list = section.querySelector('[data-task-list]');
+        block.filter = field.value;
+        list.dataset.taskList = field.value;
+        updateTaskList(list);
+      } else if (field.matches('[data-task]')) {
+        const list = field.closest('[data-task-list]');
+        const task = tasks.find(({ id }) => id === field.dataset.task);
+        task.done = field.checked;
+        root.querySelectorAll('[data-task-list]').forEach(updateTaskList);
+        const focus = list.querySelector(`[data-task="${task.id}"]`) || list.querySelector('[data-task]')
+          || list.closest('.plan-block').querySelector('select');
+        focus?.focus({ preventScroll: true });
+      }
+    });
+
+    renderPlan();
+    updateTaskList(root.querySelector('[data-task-list="all"]'));
+  })();
+</script>

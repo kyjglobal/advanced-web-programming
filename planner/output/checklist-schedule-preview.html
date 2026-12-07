@@ -1,0 +1,218 @@
+<div id="checklist-schedule-preview" class="viz-dotted-background">
+  <div class="preview-layout">
+    <section class="planner-panel" aria-labelledby="checklist-project-title">
+      <header class="panel-heading">프로젝트</header>
+      <div class="panel-body">
+        <h2 id="checklist-project-title">모바일 화면 검증</h2>
+        <div class="task-metadata">
+          <time datetime="2026-12-11">12/11 마감</time>
+          <span data-progress aria-live="polite">0/2 완료</span>
+        </div>
+        <ul class="task-list">
+          <li>
+            <label class="check-row">
+              <input type="checkbox" data-task="screen">
+              <span>화면 크기별 확인</span>
+            </label>
+            <time datetime="2026-12-08">12/8</time>
+          </li>
+          <li>
+            <label class="check-row">
+              <input type="checkbox" data-task="touch">
+              <span>터치 영역 테스트</span>
+            </label>
+            <time datetime="2026-12-10">12/10</time>
+          </li>
+        </ul>
+        <label class="schedule-toggle">
+          <input type="checkbox" data-schedule checked>
+          <span>내 일정에 표시</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="planner-panel" aria-labelledby="checklist-day-title">
+      <header class="panel-heading" id="checklist-day-title">일간 계획</header>
+      <div class="panel-body">
+        <div class="day-picker" role="group" aria-label="실행일 선택">
+          <button type="button" data-select-day="12/8" aria-pressed="true">12/8 화</button>
+          <button type="button" data-select-day="12/10" aria-pressed="false">12/10 목</button>
+        </div>
+        <ul class="task-list daily-tasks" aria-label="선택한 날짜의 할 일">
+          <li data-task-day="12/8">
+            <label class="check-row">
+              <input type="checkbox" data-task="screen">
+              <span>화면 크기별 확인<small>모바일 화면 검증</small></span>
+            </label>
+          </li>
+          <li data-task-day="12/10" hidden>
+            <label class="check-row">
+              <input type="checkbox" data-task="touch">
+              <span>터치 영역 테스트<small>모바일 화면 검증</small></span>
+            </label>
+          </li>
+        </ul>
+        <p class="empty-schedule" data-empty hidden>이날 내 일정에 표시할 항목이 없어요.</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<style>
+  #checklist-schedule-preview {
+    --planner-surface: light-dark(#ffffff, #1e1d22);
+    --planner-ink: light-dark(#252429, #efedf2);
+    --planner-muted: light-dark(#5e5a65, #bab5c2);
+    --planner-line: light-dark(#e4e0e8, #413d46);
+    --planner-accent: light-dark(#43316c, #e9deff);
+    --planner-selected: light-dark(#f1ebff, #3d3057);
+    --planner-green: light-dark(#006c4b, #78d5af);
+    color: var(--planner-ink);
+    font-family: system-ui, "Malgun Gothic", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    padding: 16px;
+  }
+
+  #checklist-schedule-preview .preview-layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  #checklist-schedule-preview .planner-panel {
+    min-width: 0;
+    background: var(--planner-surface);
+    border: 1px solid var(--planner-line);
+    border-radius: 12px;
+  }
+
+  #checklist-schedule-preview .panel-heading {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--planner-line);
+    font-weight: 600;
+  }
+
+  #checklist-schedule-preview .panel-body { padding: 12px 14px; }
+  #checklist-schedule-preview h2 { margin: 0; font-size: 16px; font-weight: 650; }
+  #checklist-schedule-preview .task-metadata {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 12px;
+    margin: 4px 0 8px;
+    color: var(--planner-muted);
+    font-size: 12px;
+  }
+
+  #checklist-schedule-preview .task-list { padding: 0; margin: 0; list-style: none; }
+  #checklist-schedule-preview .task-list li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--planner-line);
+  }
+
+  #checklist-schedule-preview [hidden] { display: none; }
+  #checklist-schedule-preview .task-list li[hidden] { display: none; }
+  #checklist-schedule-preview .task-list time {
+    color: var(--planner-muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  #checklist-schedule-preview .check-row,
+  #checklist-schedule-preview .schedule-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
+
+  #checklist-schedule-preview .check-row { flex: 1 1 auto; min-width: 0; }
+  #checklist-schedule-preview .check-row span { overflow-wrap: anywhere; }
+  #checklist-schedule-preview .check-row input:checked + span { color: var(--planner-muted); }
+  #checklist-schedule-preview .check-row small {
+    display: block;
+    color: var(--planner-muted);
+    font-size: 12px;
+  }
+
+  #checklist-schedule-preview input {
+    flex: 0 0 auto;
+    inline-size: 16px;
+    block-size: 16px;
+    margin: 0;
+    accent-color: var(--planner-green);
+  }
+
+  #checklist-schedule-preview .schedule-toggle { margin-top: 3px; color: var(--planner-muted); }
+  #checklist-schedule-preview .day-picker { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; }
+  #checklist-schedule-preview .day-picker button {
+    color: inherit;
+    background: var(--planner-surface);
+    border: 1px solid var(--planner-line);
+    border-radius: 7px;
+    min-height: 44px;
+    padding: 4px 12px;
+    font: inherit;
+    text-align: center;
+  }
+
+  #checklist-schedule-preview .day-picker [aria-pressed="true"] {
+    color: var(--planner-accent);
+    background: var(--planner-selected);
+    border-color: var(--planner-accent);
+  }
+
+  #checklist-schedule-preview .daily-tasks .check-row { min-height: 54px; }
+  #checklist-schedule-preview .empty-schedule { margin: 6px 0 0; color: var(--planner-muted); }
+
+  @media (max-width: 510px) {
+    #checklist-schedule-preview { padding: 10px; }
+    #checklist-schedule-preview .preview-layout { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+
+<script>
+  (() => {
+    const root = document.getElementById("checklist-schedule-preview");
+    const completion = {screen: false, touch: false};
+    const checks = root.querySelectorAll("[data-task]");
+    const schedule = root.querySelector("[data-schedule]");
+    const dateButtons = root.querySelectorAll("[data-select-day]");
+    const dayItems = root.querySelectorAll("[data-task-day]");
+    const progress = root.querySelector("[data-progress]");
+    const empty = root.querySelector("[data-empty]");
+    let selectedDate = "12/8";
+
+    function render() {
+      for (const input of checks) {
+        input.checked = completion[input.dataset.task];
+      }
+      for (const button of dateButtons) {
+        button.setAttribute("aria-pressed", String(button.dataset.selectDay === selectedDate));
+      }
+      for (const item of dayItems) {
+        item.hidden = !schedule.checked || item.dataset.taskDay !== selectedDate;
+      }
+      empty.hidden = schedule.checked;
+      progress.textContent = Object.values(completion).filter(Boolean).length + "/2 완료";
+    }
+
+    for (const input of checks) {
+      input.addEventListener("change", () => {
+        completion[input.dataset.task] = input.checked;
+        render();
+      });
+    }
+    schedule.addEventListener("change", render);
+    for (const button of dateButtons) {
+      button.addEventListener("click", () => {
+        selectedDate = button.dataset.selectDay;
+        render();
+      });
+    }
+    render();
+  })();
+</script>

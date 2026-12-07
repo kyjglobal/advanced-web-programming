@@ -3,11 +3,9 @@ import Icon from "./icons";
 
 const orderKey = "gyeol-navigation-order";
 const views = new Map([
-  ["all", {icon: "task", label: "모든 할 일"}],
-  ["day", {icon: "sun", label: "일간 계획"}],
-  ["week", {icon: "week", label: "주간 계획"}],
-  ["month", {icon: "calendar", label: "월간 계획"}],
-  ["year", {icon: "target", label: "연간 목표"}],
+  ["calendar", {icon: "calendar", label: "캘린더"}],
+  ["day", {icon: "sun", label: "계획"}],
+  ["year", {icon: "target", label: "목표"}],
   ["routines", {icon: "restore", label: "루틴"}],
   ["review", {icon: "journal", label: "일기"}],
   ["statistics", {icon: "activity", label: "통계"}],
@@ -19,7 +17,9 @@ function readOrder() {
   try {
     const saved = JSON.parse(localStorage.getItem(orderKey));
     if (Array.isArray(saved)) {
-      const existing = saved.filter((id) => views.has(id));
+      const renamed = {all: "calendar", week: "day", month: "day"};
+      const existing = saved.map((id) => typeof id === "string" && Object.hasOwn(renamed, id) ? renamed[id] : id)
+        .filter((id) => views.has(id));
       const defaults = [...views.keys()].filter((id) => !["routines", "statistics", "completed"].includes(id));
       const order = [...new Set([...existing, ...defaults])];
       if (!order.includes("routines")) order.splice(order.indexOf("review"), 0, "routines");

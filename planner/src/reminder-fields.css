@@ -1,0 +1,36 @@
+.deadline-reminder-fields {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.deadline-reminder-fields legend { margin-bottom: 6px; padding: 0; font-size: .875rem; font-weight: 650; }
+.deadline-reminder-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.editor-form .deadline-reminder-choice {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+}
+.editor-form .deadline-reminder-choice input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--primary);
+}
+.editor-form .deadline-reminder-fields:disabled :is(.deadline-reminder-choice, .deadline-reminder-add) { color: var(--muted); }
+.deadline-reminder-custom { display: flex; gap: 6px; align-items: center; }
+.editor-form .deadline-reminder-offset { display: flex; align-items: center; gap: 6px; }
+.editor-form .deadline-reminder-offset input { width: 6rem; }
+.deadline-reminder-add { justify-self: start; }
+@media (max-width: 640px) {
+  .editor-form .deadline-reminder-choice { min-height: 44px; }
+}

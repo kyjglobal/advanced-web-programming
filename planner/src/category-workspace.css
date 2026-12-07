@@ -1,0 +1,19 @@
+.category-workspace {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+}
+.category-workspace-group > .panel-head { align-items: center; }
+.category-workspace-heading, .category-workspace-actions { display: flex; align-items: center; gap: 8px; }
+.category-workspace-heading { min-width: 0; overflow-wrap: anywhere; }
+.category-workspace-actions { flex: none; }
+.category-workspace-group > .task-list + .all-tasks-completed { border-top: 1px solid var(--line); }
+
+@media (max-width: 640px) {
+  .category-workspace-actions { gap: 4px; }
+  .category-workspace-actions :is(.small-btn, .icon-btn) { min-height: 44px; }
+  .category-workspace-actions .small-btn { padding-inline: 8px; }
+  .category-workspace-actions .icon-btn { min-width: 44px; }
+}

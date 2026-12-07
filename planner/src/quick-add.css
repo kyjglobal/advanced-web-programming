@@ -1,0 +1,13 @@
+.quick-add-dialog { width: min(420px, calc(100% - 32px)); }
+.quick-add-dialog .quick-add-actions { justify-content: space-between; }
+.quick-add-feedback { color: var(--muted); font-size: .875rem; }
+.quick-add-feedback:empty { display: none; }
+
+@media (max-width: 520px) {
+  .top .today-btn { display: none; }
+  .top-actions { gap: 4px; }
+}
+@media (max-width: 380px) {
+  .top .quick-add-trigger { min-width: 44px; padding: 0; }
+  .quick-add-trigger span { display: none; }
+}
