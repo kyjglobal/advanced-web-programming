@@ -1,0 +1,22 @@
+.account-entry, .account-header .brand { text-decoration: none; }
+.account-entry:hover { background-color: var(--hover); }
+.shell.account-page { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+.account-header { padding: 14px clamp(12px, 4vw, 48px); }
+.account-header .brand { width: fit-content; }
+.account-main { display: grid; place-items: center; padding: 20px 16px clamp(24px, 9vh, 92px); }
+.account-card {
+  display: grid; gap: 18px; width: min(100%, 420px); padding: clamp(18px, 5vw, 32px);
+  background: var(--canvas); border: 1px solid var(--line); border-radius: 12px;
+}
+.account-card h1 { font-size: 1.65rem; line-height: 1.2; }
+.account-card .account-form { gap: 14px; padding: 0; }
+.account-form :is(input, .primary) { min-height: 44px; }
+.account-status, .account-switch { color: var(--muted); font-size: .875rem; }
+.account-switch { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.account-switch a { color: var(--primary-text); font-weight: 650; text-underline-offset: 3px; }
+
+@media (max-width: 640px) {
+  .account-entry { min-width: 44px; min-height: 44px; padding-inline: 0; }
+  .account-entry > span { display: none; }
+  .account-main { place-items: start center; }
+}

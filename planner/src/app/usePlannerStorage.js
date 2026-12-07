@@ -3,6 +3,14 @@ import { STORAGE_KEY, examplePlan, readPlan } from "./planner-data";
 
 const THEME_KEY = "gyeol-theme";
 
+export function readPlannerTheme() {
+  try {
+    return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
 export default function usePlannerStorage(today) {
   const [data, setData] = useState(() => {
     try {
@@ -11,13 +19,7 @@ export default function usePlannerStorage(today) {
       return examplePlan(today);
     }
   });
-  const [theme, setTheme] = useState(() => {
-    try {
-      return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
-    } catch {
-      return "light";
-    }
-  });
+  const [theme, setTheme] = useState(readPlannerTheme);
 
   useEffect(() => {
     try {

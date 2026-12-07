@@ -37,6 +37,7 @@ const glyphs = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  user: <><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></>,
   left: <path d="m15 18-6-6 6-6" />,
   right: <path d="m9 18 6-6-6-6" />,
   clock: (

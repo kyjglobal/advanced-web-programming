@@ -1,17 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import Icon from "../shared/ui/icons";
-import { CATEGORY_ICONS, categoryIcon } from "../features/categories/category-data";
+import Select from "../shared/ui/select";
+import { categoryIcon } from "../features/categories/category-data";
+import { CategoryAppearance, CategoryField } from "../features/categories/category-fields";
 import { isOnPersonalSchedule } from "../features/tasks/task-data";
-import ReminderFields from "../features/reminders/reminder-fields";
+import TaskEditorFields, { PersonalScheduleField } from "../features/tasks/task-editor-fields";
 import { ROUTINE_FREQUENCIES } from "../features/routines/routine-data";
-
-const categoryTones = [
-  ["blue", "파란색"],
-  ["green", "초록색"],
-  ["orange", "주황색"],
-  ["violet", "보라색"],
-  ["gray", "회색"],
-];
 
 const deletePrompts = {
   deleteTask: {
@@ -44,179 +38,6 @@ const deletePrompts = {
   },
 };
 
-function Select({ fieldRef, children, ...props }) {
-  return <span className="select-wrap">
-    <select ref={fieldRef} {...props}>{children}</select>
-    <Icon name="chevron" size={17}/>
-  </span>;
-}
-
-function PersonalScheduleField(props) {
-  return <label className="project-schedule-option">
-    <input type="checkbox" name="showOnSchedule" {...props}/>내 일정에 표시
-  </label>;
-}
-
-function subtaskDraft(title = "") {
-  return {key: crypto.randomUUID(), id: "", title, day: ""};
-}
-
-function SubtaskFields({subtasks = []}) {
-  const [rows, setRows] = useState(() => subtasks.length
-    ? subtasks.map((item) => ({key: item.id, id: item.id, title: item.title, day: item.day ?? ""}))
-    : [subtaskDraft()]);
-  const focusAddedRow = useRef(false);
-  const lastTitle = useRef(null);
-
-  useEffect(() => {
-    if (!focusAddedRow.current) return;
-    lastTitle.current?.focus();
-    focusAddedRow.current = false;
-  }, [rows.length]);
-
-  function updateRow(key, changes) {
-    setRows((current) => current.map((row) => row.key === key ? {...row, ...changes} : row));
-  }
-
-  function pasteTitles(event, key) {
-    const titles = event.clipboardData.getData("text").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    if (titles.length < 2) return;
-    event.preventDefault();
-    setRows((current) => current.flatMap((row) => row.key === key
-      ? [{...row, title: titles[0]}, ...titles.slice(1).map((title) => subtaskDraft(title))]
-      : [row]));
-  }
-
-  return <fieldset className="subtask-fields">
-    <legend>하위 할 일</legend>
-    {rows.map((row, index) => <div className="subtask-fields-row" key={row.key}>
-      <input type="hidden" name="subtask-id" value={row.id}/>
-      <label>이름
-        <input name="subtask-title" aria-label={`하위 할 일 이름 ${index + 1}`} value={row.title}
-          ref={index === rows.length - 1 ? lastTitle : undefined}
-          onChange={(event) => updateRow(row.key, {title: event.target.value})}
-          onPaste={(event) => pasteTitles(event, row.key)}/>
-      </label>
-      <label>실행일
-        <input type="date" name="subtask-day" aria-label={`하위 할 일 실행일 ${index + 1}`} defaultValue={row.day}/>
-      </label>
-      <button type="button" className="icon-btn" aria-label={`하위 할 일 ${index + 1} 제거`}
-        onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))}>
-        <Icon name="close" size={17}/>
-      </button>
-    </div>)}
-    <button type="button" className="small-btn" onClick={() => {
-      focusAddedRow.current = true;
-      setRows((current) => [...current, subtaskDraft()]);
-    }}><Icon name="plus" size={16}/>하위 할 일 추가</button>
-  </fieldset>;
-}
-
-function CategoryAppearance({ tone, icon, onToneChange, onIconChange }) {
-  return <>
-    <div className="category-option">
-      <span>색상</span>
-      <div className="swatches" role="group" aria-label="카테고리 색상">
-        {categoryTones.map(([value, label]) => <button key={value} type="button" className={"swatch " + value}
-          aria-label={label} aria-pressed={value === tone} title={label} onClick={() => onToneChange(value)}/>)}
-      </div>
-    </div>
-    <div className="category-option">
-      <span>아이콘</span>
-      <div className="category-icon-options" role="group" aria-label="카테고리 아이콘" data-tone={tone}>
-        {Object.entries(CATEGORY_ICONS).map(([value, label]) => <button key={value} type="button"
-          className="category-icon-option" aria-label={label} aria-pressed={value === icon}
-          title={label} onClick={() => onIconChange(value)}><Icon name={value} size={19}/></button>)}
-      </div>
-    </div>
-  </>;
-}
-
-function CategoryField({ categories, initialCategory, onCreateCategory }) {
-  const [selected, setSelected] = useState(initialCategory);
-  const [expanded, setExpanded] = useState(false);
-  const [name, setName] = useState("");
-  const [tone, setTone] = useState("blue");
-  const [icon, setIcon] = useState("tag");
-  const [error, setError] = useState("");
-  const select = useRef(null);
-  const addButton = useRef(null);
-
-  function saveCategory() {
-    const trimmed = name.trim();
-    if (!trimmed) {
-      setError("카테고리 이름을 입력해 주세요.");
-      return;
-    }
-    const id = onCreateCategory(trimmed, tone, icon);
-    if (!id) {
-      setError("이미 사용 중인 이름입니다.");
-      return;
-    }
-    setSelected(id);
-    setExpanded(false);
-    select.current?.focus();
-  }
-
-  return (
-    <>
-      <label>
-        카테고리
-        <Select fieldRef={select} name="category" value={selected} onChange={event => setSelected(event.target.value)}>
-          <option value="">선택 안 함</option>
-          {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
-        </Select>
-      </label>
-      <button
-        ref={addButton}
-        type="button"
-        className="text-btn category-create"
-        aria-expanded={expanded}
-        onClick={() => {
-          setName("");
-          setTone("blue");
-          setIcon("tag");
-          setError("");
-          setExpanded(!expanded);
-        }}
-      >
-        <Icon name="plus" size={16} /> 새 카테고리
-      </button>
-      {expanded && (
-        <div className="category-creator" role="group" aria-label="새 카테고리">
-          <label>
-            카테고리 이름
-            <input
-              autoFocus
-              value={name}
-              maxLength={30}
-              onChange={event => {
-                setName(event.target.value);
-                setError("");
-              }}
-              onKeyDown={event => {
-                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  saveCategory();
-                }
-              }}
-            />
-          </label>
-          <CategoryAppearance tone={tone} icon={icon} onToneChange={setTone} onIconChange={setIcon}/>
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="dialog-actions">
-            <button type="button" className="small-btn" onClick={() => {
-              setExpanded(false);
-              addButton.current?.focus();
-            }}>취소</button>
-            <button type="button" className="primary" onClick={saveCategory}>카테고리 저장</button>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
 function ActiveEditor({
   form, tasks, goals, categories, projects = [], linkableTasks = [], selected, mode, monthEnd, year,
   onSubmit, onClose, onCreateCategory, error,
@@ -233,17 +54,8 @@ function ActiveEditor({
   const category = isCategory ? categories.find(item => item.id === form.id) : undefined;
   const [categoryTone, setCategoryTone] = useState(category?.tone ?? "blue");
   const [selectedIcon, setSelectedIcon] = useState(() => categoryIcon(category?.icon));
-  const [projectId, setProjectId] = useState(task?.projectId ?? form.projectId ?? "");
-  const [showOnSchedule, setShowOnSchedule] = useState(() =>
-    task ? isOnPersonalSchedule(task) : isLinkingProjectTask || !form.projectId);
-  const [due, setDue] = useState(task?.due ?? "");
-  const [repeat, setRepeat] = useState(isRoutine ? form.frequency ?? "daily" : form.routineFrequency ?? "");
-  const repeatHint = form.routineFrequency
-    ? (repeat === form.routineFrequency ? "내용 변경은 이 회차에 적용됩니다." : "반복 변경은 이 회차부터 적용됩니다.")
-    : {
-      weekly: "실행 예정일과 같은 요일에 반복됩니다.",
-      monthly: "같은 날짜에 반복되며, 해당 날짜가 없는 달에는 말일에 표시됩니다.",
-    }[repeat];
+  const [showLinkedTaskOnSchedule, setShowLinkedTaskOnSchedule] = useState(true);
+  const [repeat, setRepeat] = useState(form.frequency ?? "daily");
   const isBlock = form.kind === "block";
   const isMoveToday = form.kind === "moveToday";
   const isMovingItems = form.kind === "moveItems";
@@ -276,7 +88,10 @@ function ActiveEditor({
       ? (form.id ? "할 일 수정" : "할 일 추가")
       : isRoutine ? (isEditingRoutine ? "루틴 수정" : "루틴 추가")
         : isCategory ? (form.id ? "카테고리 수정" : "카테고리 추가") : goal ? "목표 수정" : "목표 추가");
-  const routineRepeatHint = repeat === "weekly" ? "시작일과 같은 요일에 반복됩니다." : repeatHint;
+  const routineRepeatHint = {
+    weekly: "시작일과 같은 요일에 반복됩니다.",
+    monthly: "같은 날짜에 반복되며, 해당 날짜가 없는 달에는 말일에 표시됩니다.",
+  }[repeat];
 
   useEffect(() => {
     const element = dialog.current;
@@ -408,7 +223,7 @@ function ActiveEditor({
           <label>할 일
             <Select data-initial-focus name="task" required defaultValue="" onChange={(event) => {
               const selectedTask = linkableTasks.find((item) => item.id === event.target.value);
-              if (selectedTask) setShowOnSchedule(isOnPersonalSchedule(selectedTask));
+              if (selectedTask) setShowLinkedTaskOnSchedule(isOnPersonalSchedule(selectedTask));
             }}>
               <option value="" disabled>할 일 선택</option>
               {linkableTasks.map(item => <option value={item.id} key={item.id}>
@@ -416,15 +231,15 @@ function ActiveEditor({
               </option>)}
             </Select>
           </label>
-          <PersonalScheduleField checked={showOnSchedule}
-            onChange={event => setShowOnSchedule(event.target.checked)}/>
+          <PersonalScheduleField checked={showLinkedTaskOnSchedule}
+            onChange={event => setShowLinkedTaskOnSchedule(event.target.checked)}/>
         </> : <p className="date-line" role="status">연결할 수 있는 할 일이 없어요.</p>)}
-        {(form.kind === "task" || form.kind === "goal") && (
-          <label>
-            {form.kind === "task" ? "할 일 이름" : "목표 이름"}
-            <input data-initial-focus name="title" required maxLength={80} defaultValue={task?.title ?? goal?.title ?? ""} />
-          </label>
-        )}
+        {form.kind === "task" && <TaskEditorFields task={task} form={form} goals={goals}
+          categories={categories} projects={projects} selected={selected} onCreateCategory={onCreateCategory}/>}
+        {form.kind === "goal" && <label>
+          목표 이름
+          <input data-initial-focus name="title" required maxLength={80} defaultValue={goal?.title ?? ""}/>
+        </label>}
         {isCategory && <>
           <label>
             카테고리 이름
@@ -434,52 +249,6 @@ function ActiveEditor({
           <input type="hidden" name="icon" value={selectedIcon}/>
           <CategoryAppearance tone={categoryTone} icon={selectedIcon} onToneChange={setCategoryTone} onIconChange={setSelectedIcon}/>
         </>}
-        {form.kind === "task" && (
-          <>
-            <div className="form-grid">
-              <label>실행 예정일<input name="day" type="date" required={Boolean(repeat)} defaultValue={task?.day ?? form.day ?? selected} /></label>
-              <label>마감일<input name="due" type="date" value={due} onChange={(event) => setDue(event.target.value)} /></label>
-            </div>
-            <ReminderFields disabled={!due} initialDays={task?.reminderDays}/>
-            <div>
-              <label>
-                반복
-                <Select name="repeat" value={repeat} onChange={event => setRepeat(event.target.value)}
-                  aria-describedby={repeatHint ? "task-repeat-hint" : undefined}>
-                  <option value="">반복 안 함</option>
-                  {Object.entries(ROUTINE_FREQUENCIES).map(([frequency, label]) =>
-                    <option key={frequency} value={frequency}>{label}</option>)}
-                </Select>
-              </label>
-              {repeatHint && <small className="date-line" id="task-repeat-hint">{repeatHint}</small>}
-            </div>
-            <div className="form-grid">
-              <label>
-                연결할 목표
-                <Select name="goal" defaultValue={task?.goal ?? form.goal ?? ""}>
-                  <option value="">선택 안 함</option>
-                  {goals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}
-                </Select>
-              </label>
-              <label>
-                예상 소요 시간 (분)
-                <input name="minutes" type="number" min={1} max={1440} defaultValue={task?.minutes || ""} />
-              </label>
-            </div>
-            <CategoryField categories={categories} initialCategory={task?.category ?? form.category ?? ""} onCreateCategory={onCreateCategory} />
-            {projects.length > 0 && (
-              <label>프로젝트
-                <Select name="projectId" value={projectId} onChange={event => setProjectId(event.target.value)}>
-                  <option value="">연결 안 함</option>
-                  {projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}
-                </Select>
-              </label>
-            )}
-            {(projectId || task?.hiddenFromSchedule === true) && <PersonalScheduleField checked={showOnSchedule}
-              onChange={event => setShowOnSchedule(event.target.checked)}/>}
-            <SubtaskFields subtasks={task?.subtasks}/>
-          </>
-        )}
         {form.kind === "goal" && (
           <>
             <label>
