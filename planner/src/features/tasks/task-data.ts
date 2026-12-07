@@ -1,11 +1,19 @@
-export function isOnPersonalSchedule(task) {
+import type { Task } from "./task-types";
+
+interface TrashPlan {
+  tasks: Task[];
+  blocks: { task: string }[];
+  routines?: { id: string; skipped?: string[] }[];
+}
+
+export function isOnPersonalSchedule(task: Task): boolean {
   return task.projectId ? task.showOnSchedule === true : task.hiddenFromSchedule !== true;
 }
 
-export function deleteTrashedTasks(plan, ids) {
+export function deleteTrashedTasks<Plan extends TrashPlan>(plan: Plan, ids: Iterable<string>): Plan {
   const selectedIds = new Set(ids);
-  const removedIds = new Set();
-  const skippedByRoutine = new Map();
+  const removedIds = new Set<string>();
+  const skippedByRoutine = new Map<string, string[]>();
   const tasks = plan.tasks.filter((task) => {
     if (!task.canceled || !selectedIds.has(task.id)) return true;
     removedIds.add(task.id);
