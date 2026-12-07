@@ -4,10 +4,13 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "prestart": "npm run build",
+    "start": "node --env-file-if-exists=.env server/index.js",
     "dev": "vite",
     "dev:api": "node --env-file-if-exists=.env --watch server/index.js",
     "db:local": "node --env-file-if-exists=.env server/db/local.js",
     "db:init": "node --env-file-if-exists=.env server/db/init.js",
+    "db:migrate:sqlite": "node --env-file-if-exists=.env server/db/migrate-to-sqlite.js",
     "typecheck": "tsc --noEmit",
     "test:integration": "node --env-file-if-exists=.env --test server/tests/planner.test.js",
     "build": "vite build",

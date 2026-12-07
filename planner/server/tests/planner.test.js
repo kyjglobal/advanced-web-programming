@@ -18,9 +18,15 @@ function task(id, title, project = "") {
     subtasks: [{id: `check-${id}`, title: "Fixture checklist", done: true}]};
 }
 
-test("authentication, private storage and project sharing through Express and MySQL", {timeout: 30000}, async (t) => {
-  const pool = createPool();
-  const app = createApp({accounts: createAccountStore(pool), plans: createPlanStore(pool), members: createProjectMemberStore(pool)});
+const testMySql = process.env.PLANNER_TEST_MYSQL === "1";
+
+test(`authentication, private storage and project sharing through Express and ${testMySql ? "MySQL" : "SQLite"}`, {timeout: 30000}, async (t) => {
+  const pool = testMySql ? createPool() : null;
+  const sqlite = pool ? null : await import("../db/sqlite.js");
+  const db = sqlite?.openSqlite(":memory:");
+  const stores = pool ? {accounts: createAccountStore(pool), plans: createPlanStore(pool), members: createProjectMemberStore(pool)}
+    : sqlite.createSqliteStores(db);
+  const app = createApp(stores);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -31,9 +37,10 @@ test("authentication, private storage and project sharing through Express and My
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
     try {
-      await pool.execute("DELETE FROM users WHERE email IN (?, ?, ?)", emails);
+      if (pool) await pool.execute("DELETE FROM users WHERE email IN (?, ?, ?)", emails);
     } finally {
-      await pool.end();
+      await pool?.end();
+      db?.close();
     }
   });
 

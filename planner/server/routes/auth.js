@@ -33,7 +33,8 @@ export function createAuthRouter(store, {secureCookies = false} = {}) {
     }
     const {email, password} = input;
     try {
-      await store.createUser({id: randomUUID(), displayName, email, passwordHash: await hashPassword(password)});
+      const inserted = await store.createUser({id: randomUUID(), displayName, email, passwordHash: await hashPassword(password)});
+      if (inserted === false) return res.status(409).json({message: "이미 가입된 이메일이에요."});
     } catch (error) {
       if (error.code !== "ER_DUP_ENTRY") throw error;
       return res.status(409).json({message: "이미 가입된 이메일이에요."});

@@ -1,8 +1,12 @@
-# 플래너 인증 API
+# 플래너 서버와 데이터베이스
 
 React 화면은 `src/`, Express API는 `server/`, MySQL 연결과 스키마는 `server/db/`에 있습니다.
 
-## 로컬 실행
+## 기본 SQLite 모드
+
+프로젝트 루트에서 `npm ci` 후 `npm start`를 실행합니다. Express가 React 빌드와 API를 제공하며 기본 DB 파일은 `server/.local/planner.sqlite`입니다. 다른 경로가 필요하면 `SQLITE_PATH`에 지정합니다. SQLite 파일과 `.env`는 Git에서 제외됩니다.
+
+## 선택 MySQL 모드
 
 1. MySQL Server를 실행하고, 관리자 계정으로 아래 SQL을 실행합니다. `CHANGE_ME`는 로컬 DB 계정에 사용할 비밀번호로 바꿉니다.
 
@@ -12,7 +16,7 @@ React 화면은 `src/`, Express API는 `server/`, MySQL 연결과 스키마는 `
    GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, REFERENCES ON planner.* TO 'planner_app'@'127.0.0.1';
    ```
 
-2. 프로젝트 루트에 `.env.example`을 `.env`로 복사합니다. `DB_PASSWORD`에 같은 비밀번호를 입력하고, MySQL 포트나 계정이 다르면 해당 설정도 맞춥니다.
+2. 프로젝트 루트에 `.env.example`을 `.env`로 복사합니다. `DB_DRIVER=mysql`로 바꾸고 MySQL 설정 행의 주석을 해제한 뒤 `DB_PASSWORD`에 같은 비밀번호를 입력합니다. DB 호스트, 포트, 계정에 맞게 나머지 항목도 조정합니다.
 
    ```powershell
    Copy-Item .env.example .env
@@ -32,9 +36,13 @@ Windows 서비스 대신 포터블 MySQL을 사용하는 경우, 프로젝트의
 
 초기화한 포터블 인스턴스는 `npm run db:local`로 시작합니다. MySQL은 내 PC에서만 접속할 수 있도록 `127.0.0.1`에 연결되며 실행 파일, DB 데이터, `.env`는 Git에서 제외됩니다.
 
+## 기존 MySQL에서 SQLite로 옮기기
+
+MySQL 서버를 실행한 상태에서 현재 DB 접속 정보로 `npm run db:migrate:sqlite`를 실행합니다. 계정, 비밀번호 해시, 플래너 데이터와 프로젝트 공유 권한을 새 SQLite 파일에 복사합니다. 대상 SQLite에 계정이 이미 있으면 파일을 따로 지정해야 합니다. 옮긴 뒤 `DB_DRIVER=sqlite`로 실행하고 다시 로그인합니다.
+
 ## 통합 검증
 
-MySQL을 실행한 뒤 `npm run db:init`과 `npm run test:integration`을 순서대로 실행합니다. 검증에 사용한 임시 계정과 해당 계정의 데이터는 종료할 때 정리합니다.
+`npm run test:integration`은 메모리 SQLite에서 실행합니다. MySQL 모드를 검증하려면 스키마가 준비된 MySQL에 연결하고 PowerShell에서 `$env:PLANNER_TEST_MYSQL = '1'`을 지정한 뒤 같은 명령을 실행합니다. MySQL 테스트가 만든 임시 계정은 종료할 때 정리합니다.
 
 브라우저에서는 아래 순서로 확인할 수 있습니다.
 
