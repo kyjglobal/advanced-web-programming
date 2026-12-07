@@ -23,10 +23,11 @@ export default function usePlannerStorage(today, user, initialSnapshot) {
     }
   });
   const [theme, setTheme] = useState(readPlannerTheme);
-  const [saved, setSaved] = useState(data);
+  const [saved, setSaved] = useState(accountId ? data : null);
   const [revision, setRevision] = useState(initialSnapshot?.revision ?? 0);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const [localSaveFailed, setLocalSaveFailed] = useState(false);
   const inFlight = useRef(false);
   const unsaved = Boolean(accountId && data !== saved);
 
@@ -34,8 +35,10 @@ export default function usePlannerStorage(today, user, initialSnapshot) {
     if (accountId) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      setSaved(data);
+      setLocalSaveFailed(false);
     } catch {
-      // Storage may be unavailable in a restricted browser.
+      setLocalSaveFailed(true);
     }
   }, [accountId, data]);
 
@@ -70,5 +73,6 @@ export default function usePlannerStorage(today, user, initialSnapshot) {
     return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
   }, [unsaved]);
 
-  return {data, setData, theme, setTheme, saving: unsaved && !saveError, saveError, retrySave: () => setSaveError(null)};
+  return {data, setData, theme, setTheme, saved, localSaveFailed,
+    saving: unsaved && !saveError, saveError, retrySave: () => setSaveError(null)};
 }

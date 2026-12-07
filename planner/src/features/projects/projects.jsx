@@ -73,7 +73,7 @@ function ProjectReviews({reviews = [], onAddReview, onEditReview, onDeleteReview
 
 export default function ProjectWorkspace({
   project, tasks, categoryFilter, onEditProject, onDeleteProject, onAddTask, onLinkTask,
-  onAddReview, onEditReview, onDeleteReview, renderRows, sharing, onExport, onDuplicate, section, onSelectSection,
+  onAddReview, onEditReview, onDeleteReview, renderRows, sharing, onExport, onDuplicate, section, onSelectSection, importStatus,
 }) {
   const completedCount = tasks.filter((task) => task.done).length;
   const orderedTasks = tasks.filter((task) => !categoryFilter || task.category === categoryFilter).sort((first, second) =>
@@ -99,6 +99,7 @@ export default function ProjectWorkspace({
         </div>
       </div>
       {project.description && <p className="project-description">{project.description}</p>}
+      {importStatus && <p className="date-line" role="status">{importStatus}</p>}
       {tasks.length > 0 && <div className="project-progress">
         <progress max={tasks.length} value={completedCount} aria-label="프로젝트 할 일 진행률"/>
         <span>{completedCount}/{tasks.length}개 완료</span>

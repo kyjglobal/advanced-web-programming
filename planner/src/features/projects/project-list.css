@@ -62,5 +62,7 @@
 .shared-checklist { padding-inline-start: 12px; font-size: .875rem; }
 .shared-project-detail .task-row { overflow-wrap: anywhere; }
 .project-file-preview { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; padding: 12px; background: var(--sunken); border: 1px solid var(--line); border-radius: 8px; }
-.project-file-preview ul { margin: 0; padding-inline-start: 22px; max-height: 180px; overflow: auto; }
+.project-file-tasks { list-style: none; margin: 0; padding: 0; max-height: min(230px, 32vh); overflow: auto; }
+.project-file-tasks li { padding: 8px 0; border-top: 1px solid var(--line); }
+.project-file-task-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .heading-actions:has(.project-file-import) { flex-wrap: wrap; justify-content: flex-end; }

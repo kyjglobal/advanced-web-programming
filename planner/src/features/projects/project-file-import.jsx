@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import Icon from "../../shared/ui/icons";
+import { shortDate } from "../../shared/lib/date";
 import { maxProjectFileBytes, parseProjectFile } from "./project-file";
 
 export default function ProjectFileImport({projects, onImport}) {
@@ -55,7 +56,16 @@ export default function ProjectFileImport({projects, onImport}) {
           <h3>{file.project.title}</h3>
           {file.project.description && <p>{file.project.description}</p>}
           <p className="date-line">할 일 {file.project.tasks.length}개 · 체크리스트 {file.project.tasks.reduce((count, task) => count + task.subtasks.length, 0)}개</p>
-          {file.project.tasks.length > 0 && <ul>{file.project.tasks.map((task, index) => <li key={index}>{task.title}</li>)}</ul>}
+          {file.project.tasks.length > 0 && <ul className="project-file-tasks">{file.project.tasks.map((task, index) => <li key={index}>
+            <div className="project-file-task-heading"><strong>{task.title}</strong>
+              <span className="tag" data-tone={task.done ? "green" : "gray"}>{task.done ? "완료" : "미완료"}</span></div>
+            <div className="task-meta">
+              {task.day && <span>실행일 <time dateTime={task.day}>{shortDate(task.day, true)}</time></span>}
+              {task.due && <span>마감일 <time dateTime={task.due}>{shortDate(task.due, true)}</time></span>}
+              {!task.day && !task.due && <span>날짜 미정</span>}
+              {task.subtasks.length > 0 && <span>체크리스트 {task.subtasks.filter((item) => item.done).length}/{task.subtasks.length} 완료</span>}
+            </div>
+          </li>)}</ul>}
         </section>}
         {duplicate && <p role="status">이미 가져온 프로젝트 파일이에요.</p>}
         <div className="dialog-actions">

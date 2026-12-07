@@ -106,7 +106,8 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
   const accountId = user?.id;
   const [initialView] = useState(() => readPlannerView(accountId, today));
   const [selected, setSelected] = useState(initialView.selected);
-  const {data, setData, theme, setTheme, saving, saveError, retrySave} = usePlannerStorage(today, user, initialSnapshot);
+  const {data, setData, theme, setTheme, saved, localSaveFailed, saving, saveError, retrySave} = usePlannerStorage(today, user, initialSnapshot);
+  const [importingProjectId, setImportingProjectId] = useState(null);
   const [mode, setMode] = useState(initialView.mode);
   const [goalPeriod, setGoalPeriod] = useState(initialView.goalPeriod);
   const [focusInbox, setFocusInbox] = useState(0);
@@ -266,6 +267,7 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
       if (copy.importedFileId && current.projects.some((item) => item.importedFileId === copy.importedFileId)) return current;
       return {...current, projects: [...current.projects, copy], tasks: [...current.tasks, ...copiedTasks]};
     });
+    if (copy.importedFileId) setImportingProjectId(copy.id);
     selectProject(copy.id);
   }
 
@@ -535,6 +537,13 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
     }
     const fields = new FormData(event.currentTarget);
     const title = String(fields.get("title") ?? "").trim();
+    if (form.kind === "duplicateProject") {
+      const source = projects.find((item) => item.id === form.id);
+      if (!source) return setError("복제할 프로젝트를 찾을 수 없어요.");
+      addProjectCopy(duplicateProject(source, tasks, fields.get("completion") === "keep"));
+      closeEditor();
+      return;
+    }
     if (form.kind === "project") {
       if (!title) return setError("프로젝트 이름을 입력해 주세요.");
       const currentProject = projects.find((item) => item.id === form.id);
@@ -956,6 +965,10 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
       {managesProjects && sharedProject && user && <SharedProject key={`${sharedProject.ownerId}:${sharedProject.id}`}
         accountId={user.id} reference={sharedProject}/>}
       {project && <ProjectWorkspace key={project.id} project={project}
+        importStatus={project.id === importingProjectId ? (
+          saved?.projects.some((item) => item.id === project.id) ? "저장 완료"
+            : saveError || localSaveFailed ? "프로젝트를 저장하지 못했어요." : "프로젝트 저장 중…"
+        ) : undefined}
         section={projectSection} onSelectSection={setProjectSection}
         sharing={user && <ProjectSharing accountId={user.id} projectId={project.id}/>}
         tasks={projectTasks} categoryFilter={filter} renderRows={renderRows}
@@ -965,7 +978,7 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
           setNotice("");
           try { exportProjectFile(project, tasks); } catch (error) { setError(error.message); }
         }}
-        onDuplicate={() => addProjectCopy(duplicateProject(project, tasks))}
+        onDuplicate={() => open("duplicateProject", {id: project.id, title: project.title})}
         onDeleteProject={() => open("deleteProject", {id: project.id, title: project.title})}
         onAddTask={() => open("task", {projectId: project.id, day: ""})}
         onLinkTask={() => open("linkProjectTask", {projectId: project.id})}

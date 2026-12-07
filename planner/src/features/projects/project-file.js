@@ -45,19 +45,19 @@ export function parseProjectFile(raw) {
   return {project, exportId: exportId.toLowerCase()};
 }
 
-function createProjectCopy(content, projectId, title) {
+function createProjectCopy(content, projectId, title, keepCompletion = true) {
   return {
     project: {id: projectId, title, description: content.description, reviews: []},
     tasks: content.tasks.map((task) => ({
-      id: crypto.randomUUID(), title: task.title, day: task.day, due: task.due, done: task.done, minutes: task.minutes,
+      id: crypto.randomUUID(), title: task.title, day: task.day, due: task.due, done: keepCompletion && task.done, minutes: task.minutes,
       category: "", goal: "", projectId, showOnSchedule: false,
-      subtasks: task.subtasks.map((item) => ({id: crypto.randomUUID(), title: item.title, day: item.day, done: item.done})),
+      subtasks: task.subtasks.map((item) => ({id: crypto.randomUUID(), title: item.title, day: item.day, done: keepCompletion && item.done})),
     })),
   };
 }
 
-export function duplicateProject(project, tasks) {
-  return createProjectCopy(projectContent(project, tasks), crypto.randomUUID(), `${project.title.slice(0, 74)} (복사본)`);
+export function duplicateProject(project, tasks, keepCompletion) {
+  return createProjectCopy(projectContent(project, tasks), crypto.randomUUID(), `${project.title.slice(0, 74)} (복사본)`, keepCompletion);
 }
 
 export function importProjectFile({project, exportId}) {

@@ -614,7 +614,7 @@ textarea { resize: vertical; line-height: 1.45; }
   min-height: 36px; padding: 4px 6px; border-radius: 6px; cursor: pointer;
 }
 .editor-form .carry-candidate:hover { background: var(--hover); }
-.editor-form .carry-candidate input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; }
+.editor-form .carry-candidate input:is([type="checkbox"], [type="radio"]) { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; }
 .carry-candidate-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .carry-candidate-text small { color: var(--muted); font-size: .75rem; font-weight: 400; }
 .subtask-fields { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }

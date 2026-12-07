@@ -80,6 +80,7 @@ function ActiveEditor({
   } : deletePrompts[form.kind];
   const specificHeading = {
     project: form.id ? "프로젝트 수정" : "프로젝트 추가",
+    duplicateProject: "프로젝트 복제",
     projectReview: form.id ? "회고 수정" : "회고 작성",
     linkProjectTask: "기존 할 일 연결",
     moveToday: "오늘 하기",
@@ -211,6 +212,15 @@ function ActiveEditor({
             <textarea name="description" rows={4} maxLength={2000} defaultValue={form.description ?? ""}/>
           </label>
         </>}
+        {form.kind === "duplicateProject" && <fieldset className="subtask-fields">
+          <legend>‘{form.title}’ 복사본의 완료 상태</legend>
+          <label className="carry-candidate">
+            <input type="radio" name="completion" value="keep" defaultChecked data-initial-focus/>완료 상태 유지
+          </label>
+          <label className="carry-candidate">
+            <input type="radio" name="completion" value="reset"/>할 일과 체크리스트를 미완료로 시작
+          </label>
+        </fieldset>}
         {isProjectReview && <>
           <p className="date-line" id="project-review-visibility">이 회고는 나만 볼 수 있어요.</p>
           <label>회고 제목
@@ -295,7 +305,8 @@ function ActiveEditor({
           <button type="submit" className={confirmPrompt ? "danger delete-confirm" : "primary"}
             disabled={(isLinkingProjectTask && !linkableTasks.length) || (isMovingItems && !moveSelection.size)}>
             {isStoppingRoutine ? "반복 종료" : confirmPrompt ? "삭제" : isMoveToday ? "오늘 하기"
-              : isMovingItems || isMovingItemsTimes ? moveItemsLabel : isLinkingProjectTask ? "연결" : "저장"}
+              : isMovingItems || isMovingItemsTimes ? moveItemsLabel : isLinkingProjectTask ? "연결"
+                : form.kind === "duplicateProject" ? "복제" : "저장"}
           </button>
         </div>
       </form>
