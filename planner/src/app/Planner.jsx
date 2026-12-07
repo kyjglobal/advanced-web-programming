@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import AccountActions from "../features/auth/account-actions";
+import { apiRequest } from "../features/auth/account-api";
+import { useAccountSession } from "../features/auth/account-session";
 import CategoryWorkspace from "../features/categories/category-workspace";
 import { normalizeReminderDays } from "../features/reminders/deadline-reminders";
 import Editor from "./editor";
@@ -24,7 +26,7 @@ import { AllTasks, CompletedPlans, ScheduledSubtaskRow, TaskRow, Trash } from ".
 import {
   WEEKDAYS, compactDate, dateKey, fromKey, isPlannerDate, minutesAt, shiftDate, weekRange, weekStart,
 } from "../shared/lib/date";
-import usePlannerStorage from "./usePlannerStorage";
+import usePlannerStorage, { readPlannerTheme } from "./usePlannerStorage";
 import {
   endRoutineSeries, isRoutineFrequency, listRoutineSeries, nextRoutineTasks,
   resolveTask, routineOccursOn, routineSubtaskParentsOn, routineTasksOn, saveRoutineSettings, stopRoutine,
@@ -53,10 +55,52 @@ function activeRoutineFor(routines, task) {
     (!routine.end || task.routineDate < routine.end)) : undefined;
 }
 
+function PlannerLoading({user, onLogout, error, retry}) {
+  return <div className="shell" data-theme={readPlannerTheme()}>
+    <main className="planner-loading">
+      {error ? <>
+        <p className="form-error" role="alert">{error.message}</p>
+        <button type="button" className="small-btn" onClick={retry}>다시 불러오기</button>
+        <AccountActions user={user} onLogout={onLogout}/>
+      </> : <p role="status">플래너를 불러오는 중이에요.</p>}
+    </main>
+  </div>;
+}
+
+function AccountPlanner({user, onLogout}) {
+  const [snapshot, setSnapshot] = useState(null);
+  const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const accountId = user.id;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest("plan", {accountId, signal: controller.signal}).then((result) => {
+      if (!controller.signal.aborted) setSnapshot(result);
+    }).catch((requestError) => {
+      if (!controller.signal.aborted) setError(requestError);
+    });
+    return () => controller.abort();
+  }, [accountId, attempt]);
+
+  return snapshot ? <PlannerWorkspace user={user} onLogout={onLogout} initialSnapshot={snapshot}/>
+    : <PlannerLoading user={user} onLogout={onLogout} error={error} retry={() => {
+      setError(null);
+      setAttempt((current) => current + 1);
+    }}/>;
+}
+
 export default function Planner() {
+  const {user, clearAccount} = useAccountSession();
+  if (user === undefined) return <PlannerLoading/>;
+  if (user) return <AccountPlanner key={user.id} user={user} onLogout={clearAccount}/>;
+  return <PlannerWorkspace/>;
+}
+
+function PlannerWorkspace({user, onLogout, initialSnapshot}) {
   const [today, setToday] = useState(() => dateKey(new Date()));
   const [selected, setSelected] = useState(today);
-  const {data, setData, theme, setTheme} = usePlannerStorage(today);
+  const {data, setData, theme, setTheme, saving, saveError, retrySave} = usePlannerStorage(today, user, initialSnapshot);
   const [mode, setMode] = useState("day");
   const [goalPeriod, setGoalPeriod] = useState("year");
   const [focusInbox, setFocusInbox] = useState(0);
@@ -785,7 +829,7 @@ export default function Planner() {
         <ReminderCenter tasks={tasks} routines={routines} today={today} onOpenTask={(id) => open("task", {id})}/>
         <button className="icon-btn outline" aria-label={theme === "dark" ? "라이트 테마" : "다크 테마"}
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}><Icon name={theme === "dark" ? "sun" : "moon"} size={19}/></button>
-        <AccountActions/>
+        <AccountActions user={user} onLogout={onLogout} savePending={saving}/>
       </div>
     </header>
     <aside className="sidebar">
@@ -796,9 +840,13 @@ export default function Planner() {
         <button type="button" className="planner-nav-link" aria-current={managesProjects ? "page" : undefined}
           onClick={() => selectView("projects")}><Icon name="briefcase" size={19}/>프로젝트</button>
       </nav>
-      <p className="device-label">이 브라우저에 저장됩니다.</p>
+      <p className="device-label">{user ? "내 계정에 저장됩니다." : "이 브라우저에 저장됩니다."}</p>
     </aside>
     <main className="page">
+      {saveError && <div className="planner-save-error" role="alert">
+        <span>{saveError.message}</span>
+        {saveError.status !== 401 && saveError.status !== 409 && <button type="button" className="small-btn" onClick={retrySave}>저장 재시도</button>}
+      </div>}
       {mode !== "review" && <div className="heading">
         <div>{hasDateNavigation && <p className="date-line">{dateLine}</p>}
           <h1 ref={workspaceHeading} tabIndex={managesCategories || managesProjects ? -1 : undefined}>{title}</h1></div>

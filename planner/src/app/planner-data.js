@@ -3,6 +3,13 @@ import { dateKey, fromKey, shiftDate } from "../shared/lib/date.js";
 
 export const STORAGE_KEY = "gyeol-planner-v1";
 
+export function emptyPlan() {
+  return {
+    categories: DEFAULT_CATEGORIES, routines: [], projects: [], goals: [], tasks: [], blocks: [],
+    sampleProjectInitialized: true, journal: {daily: {}, weekly: {}, monthly: {}, yearly: {}},
+  };
+}
+
 function exampleProject(key, category = "work") {
   const date = fromKey(key);
   const dayAt = (offset) => dateKey(shiftDate(date, offset));

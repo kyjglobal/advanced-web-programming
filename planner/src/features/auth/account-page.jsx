@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Icon from "../../shared/ui/icons";
 import { accountRequest } from "./account-api";
+import { notifyAccountChange } from "./account-session";
 import "./account-page.css";
 
 export default function AccountPage({signingUp, theme}) {
@@ -25,6 +26,7 @@ export default function AccountPage({signingUp, theme}) {
     setSubmitting(true);
     try {
       await accountRequest(signingUp ? "register" : "login", {body});
+      if (!signingUp) notifyAccountChange();
       window.location.replace(signingUp ? "/login?registered=1" : "/");
     } catch (error) {
       setError(error.message);

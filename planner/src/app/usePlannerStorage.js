@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { STORAGE_KEY, examplePlan, readPlan } from "./planner-data";
+import { useEffect, useRef, useState } from "react";
+import { apiRequest } from "../features/auth/account-api";
+import { STORAGE_KEY, emptyPlan, examplePlan, readPlan } from "./planner-data";
 
 const THEME_KEY = "gyeol-theme";
 
@@ -11,8 +12,10 @@ export function readPlannerTheme() {
   }
 }
 
-export default function usePlannerStorage(today) {
+export default function usePlannerStorage(today, user, initialSnapshot) {
+  const accountId = user?.id;
   const [data, setData] = useState(() => {
+    if (accountId) return initialSnapshot.plan ?? emptyPlan();
     try {
       return readPlan(localStorage.getItem(STORAGE_KEY), today);
     } catch {
@@ -20,15 +23,52 @@ export default function usePlannerStorage(today) {
     }
   });
   const [theme, setTheme] = useState(readPlannerTheme);
+  const [saved, setSaved] = useState(data);
+  const [revision, setRevision] = useState(initialSnapshot?.revision ?? 0);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const inFlight = useRef(false);
+  const unsaved = Boolean(accountId && data !== saved);
+
+  useEffect(() => {
+    if (accountId) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      // Storage may be unavailable in a restricted browser.
+    }
+  }, [accountId, data]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       localStorage.setItem(THEME_KEY, theme);
     } catch {
       // Storage may be unavailable in a restricted browser.
     }
-  }, [data, theme]);
+  }, [theme]);
 
-  return {data, setData, theme, setTheme};
+  useEffect(() => {
+    if (!unsaved || saving || inFlight.current || saveError) return;
+    inFlight.current = true;
+    setSaving(true);
+    apiRequest("plan", {method: "PUT", accountId, body: {plan: data, revision}}).then((result) => {
+      setRevision(result.revision);
+      setSaved(data);
+    }).catch(setSaveError).finally(() => {
+      inFlight.current = false;
+      setSaving(false);
+    });
+  }, [accountId, data, revision, saveError, saving, unsaved]);
+
+  useEffect(() => {
+    if (!unsaved) return;
+    function warnBeforeLeaving(event) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [unsaved]);
+
+  return {data, setData, theme, setTheme, saving: unsaved && !saveError, saveError, retrySave: () => setSaveError(null)};
 }

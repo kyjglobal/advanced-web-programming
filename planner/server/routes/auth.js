@@ -65,6 +65,13 @@ export function createAuthRouter(store, {secureCookies = false} = {}) {
 
   router.post("/logout", async (req, res) => {
     const hash = sessionHash(req);
+    const expected = req.get("x-planner-account");
+    if (hash && expected) {
+      const user = await store.findSessionUser(hash);
+      if (user && user.id !== expected) {
+        return res.status(409).json({code: "account_changed", message: "로그인한 계정이 바뀌었어요. 화면을 새로고침해 주세요."});
+      }
+    }
     if (hash) await store.deleteSession(hash);
     res.clearCookie(cookieName, cookieOptions).status(204).end();
   });
