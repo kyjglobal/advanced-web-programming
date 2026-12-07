@@ -10,6 +10,17 @@ export function isOnPersonalSchedule(task: Task): boolean {
   return task.projectId ? task.showOnSchedule === true : task.hiddenFromSchedule !== true;
 }
 
+export function upsertTask(tasks: Task[], task: Task): Task[] {
+  return tasks.some((item) => item.id === task.id)
+    ? tasks.map((item) => item.id === task.id ? task : item)
+    : [...tasks, task];
+}
+
+export function recordPostponement(task: Task, date: string): Task {
+  const previous = Array.isArray(task.postponedOn) ? task.postponedOn : [];
+  return {...task, postponedOn: [...previous, date]};
+}
+
 export function deleteTrashedTasks<Plan extends TrashPlan>(plan: Plan, ids: Iterable<string>): Plan {
   const selectedIds = new Set(ids);
   const removedIds = new Set<string>();

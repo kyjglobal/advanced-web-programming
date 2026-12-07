@@ -13,8 +13,11 @@ import Statistics from "../features/statistics/statistics";
 import { CATEGORY_TONES, categoryIcon, deleteCategory } from "../features/categories/category-data";
 import GoalCard from "../features/planner/goal-card";
 import { DayBoard, MonthGrid, Timeline } from "../features/planner/planner-views";
+import {
+  applyScheduleMove, blocksForTaskMove, moveTimeError, movedBlocksOverlap, scheduledSubtaskKey, scheduleMoveCandidates,
+} from "../features/planner/schedule-data";
 import { deleteProject } from "../features/projects/project-data";
-import { deleteTrashedTasks, isOnPersonalSchedule } from "../features/tasks/task-data";
+import { deleteTrashedTasks, isOnPersonalSchedule, recordPostponement, upsertTask } from "../features/tasks/task-data";
 import { AllTasks, CompletedPlans, ScheduledSubtaskRow, TaskRow, Trash } from "../features/tasks/task-views";
 import {
   WEEKDAYS, compactDate, dateKey, duration, fromKey, isPlannerDate, minutesAt, shiftDate, weekRange, weekStart,
@@ -37,57 +40,15 @@ function PeriodSwitch({label, options, value, onSelect}) {
   </div>;
 }
 
-function blocksOverlap(first, second) {
-  return first.day === second.day && first.start < second.end && first.end > second.start;
-}
-
-function movedBlocksOverlap(moved, active) {
-  const movingIds = new Set(moved.map((block) => block.id));
-  return moved.some((block, index) =>
-    active.some((other) => !movingIds.has(other.id) && blocksOverlap(block, other)) ||
-    moved.slice(0, index).some((other) => blocksOverlap(block, other)));
-}
-
-function moveTimeError(moved, active, today) {
-  if (moved.some(({start, end}) => !start || !end || start >= end)) {
-    return "종료 시각은 시작 시각보다 늦어야 해요.";
-  }
-  const now = new Date();
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  if (moved.some(({day, start}) => day === today && minutesAt(start) < nowMinutes)) {
-    return "이미 지난 시간이 있어요. 오늘 가능한 시간을 골라 주세요.";
-  }
-  if (movedBlocksOverlap(moved, active)) {
-    const day = moved[0].day === today ? "오늘" : "내일";
-    return `${day} 다른 시간 배정과 겹쳐요. 겹치지 않는 시간을 골라 주세요.`;
-  }
-  return "";
-}
-
 function categoryNameTaken(categories, name, exceptId) {
   const normalized = name.toLocaleLowerCase();
   return categories.some((category) => category.id !== exceptId && category.name.toLocaleLowerCase() === normalized);
-}
-
-function upsertTask(tasks, task) {
-  return tasks.some((item) => item.id === task.id)
-    ? tasks.map((item) => item.id === task.id ? task : item)
-    : [...tasks, task];
-}
-
-function recordPostponement(task, date) {
-  const previous = Array.isArray(task.postponedOn) ? task.postponedOn : [];
-  return {...task, postponedOn: [...previous, date]};
 }
 
 function activeRoutineFor(routines, task) {
   return task?.routineId ? routines.find((routine) =>
     routine.id === task.routineId && task.routineDate >= routine.start &&
     (!routine.end || task.routineDate < routine.end)) : undefined;
-}
-
-function scheduledSubtaskKey(task, subtask) {
-  return `subtask:${task.id}:${subtask.id}`;
 }
 
 export default function Planner() {
@@ -178,18 +139,6 @@ export default function Planner() {
       isOnPersonalSchedule(task) && (!filter || task.category === filter));
     return [...scheduleTasks, ...virtualParents].flatMap((task) =>
       task.subtasks.filter((subtask) => subtask.day === key).map((subtask) => ({task, subtask})));
-  }
-
-  function scheduleMoveCandidates(items, subtasks, destination) {
-    return [
-      ...items.filter((task) => !task.done && (!task.day || task.day < destination)).map((task) => ({
-        key: "task:" + task.id, taskId: task.id, title: task.title,
-      })),
-      ...subtasks.filter(({subtask}) => !subtask.done).map(({task, subtask}) => ({
-        key: scheduledSubtaskKey(task, subtask), taskId: task.id, subtaskId: subtask.id, title: subtask.title,
-        parentTitle: task.title,
-      })),
-    ];
   }
 
   function monthItemsFor(key) {
@@ -346,36 +295,8 @@ export default function Planner() {
       : `‘${task.title}’ 항목을 내 일정에서 숨겼어요.`);
   }
 
-  function blocksForTaskMove(id, source, destination) {
-    if (source === destination) return [];
-    return activeBlocks.filter((block) => block.task === id && block.day === source)
-      .map((block) => ({...block, day: destination}));
-  }
-
   function moveScheduleItems(entries, destination, movedBlocks, postponedOn) {
-    const movedById = new Map(movedBlocks.map((block) => [block.id, block]));
-    setData((current) => {
-      const updates = new Map();
-      for (const {taskId, subtaskId} of entries) {
-        const task = updates.get(taskId) ?? resolveTask(current.tasks, current.routines, taskId);
-        if (!task || task.canceled) return current;
-        if (subtaskId) {
-          const subtask = task.subtasks.find((item) => item.id === subtaskId);
-          if (!subtask || subtask.done || subtask.day === destination) return current;
-          updates.set(taskId, {...task, subtasks: task.subtasks.map((item) =>
-            item.id === subtaskId ? {...item, day: destination} : item)});
-        } else {
-          if (task.done || task.day === destination) return current;
-          const movedTask = {...task, day: destination, inbox: undefined};
-          updates.set(taskId, postponedOn ? recordPostponement(movedTask, postponedOn) : movedTask);
-        }
-      }
-      return {
-        ...current,
-        tasks: [...updates.values()].reduce(upsertTask, current.tasks),
-        blocks: current.blocks.map((block) => movedById.get(block.id) ?? block),
-      };
-    });
+    setData((current) => applyScheduleMove(current, entries, destination, movedBlocks, postponedOn));
   }
 
   function finishMoveToToday(task, movedBlocks) {
@@ -392,8 +313,8 @@ export default function Planner() {
       source = blockDays.includes(today) ? today
         : blockDays.includes(rowDay) ? rowDay : blockDays.find((day) => day > today) ?? blockDays.at(-1);
     }
-    const movedBlocks = blocksForTaskMove(task.id, source, today);
-    const message = moveTimeError(movedBlocks, activeBlocks, today);
+    const movedBlocks = blocksForTaskMove(activeBlocks, task.id, source, today);
+    const message = moveTimeError(movedBlocks, activeBlocks, today, new Date());
     if (message) {
       open("moveToday", {id: task.id, title: task.title, blocks: movedBlocks, message});
       return;
@@ -403,7 +324,7 @@ export default function Planner() {
 
   function postponeTask(task, rowDay) {
     const sourceDay = task.day || (rowDay && rowDay < tomorrow ? rowDay : today);
-    const movedBlocks = blocksForTaskMove(task.id, sourceDay, tomorrow);
+    const movedBlocks = blocksForTaskMove(activeBlocks, task.id, sourceDay, tomorrow);
     if (movedBlocksOverlap(movedBlocks, activeBlocks)) {
       setNotice("");
       setError("내일 같은 시간에 다른 배정이 있어요. 시간 배정을 조정한 뒤 다시 시도해 주세요.");
@@ -452,7 +373,7 @@ export default function Planner() {
       const movedBlocks = form.blocks.map((block) => ({
         ...block, day: today, start: fields.get("start:" + block.id), end: fields.get("end:" + block.id),
       }));
-      const message = moveTimeError(movedBlocks, activeBlocks, today);
+      const message = moveTimeError(movedBlocks, activeBlocks, today, new Date());
       if (message) return setError(message);
       finishMoveToToday(task, movedBlocks);
       return;
@@ -472,10 +393,10 @@ export default function Planner() {
       if (entries.length !== selectedKeys.size) return setError(`일부 할 일이 변경됐어요. ${sourceLabel} 카드에서 다시 선택해 주세요.`);
 
       const moved = entries.filter((entry) => !entry.subtaskId).flatMap((entry) =>
-        blocksForTaskMove(entry.taskId, sourceDay, destination).map((block) => ({...block, title: entry.title})));
+        blocksForTaskMove(activeBlocks, entry.taskId, sourceDay, destination).map((block) => ({...block, title: entry.title})));
       const movedBlocks = moved.map(({title, ...block}) => adjustingTimes
         ? {...block, start: fields.get("start:" + block.id), end: fields.get("end:" + block.id)} : block);
-      const message = moveTimeError(movedBlocks, activeBlocks, today);
+      const message = moveTimeError(movedBlocks, activeBlocks, today, new Date());
       if (message) {
         if (adjustingTimes) return setError(message);
         open("moveItemsTimes", {sourceDay, destination: form.destination, entries, blocks: moved, message});
