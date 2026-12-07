@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import Icon from "./icons";
+import Icon from "../../shared/ui/icons";
 import "./quick-add.css";
 
 export default function QuickAdd({onAdd, onOpenInbox}) {

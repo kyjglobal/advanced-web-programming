@@ -1,56 +1,7 @@
+import { DEFAULT_CATEGORIES } from "../features/categories/category-data.js";
+import { dateKey, fromKey, shiftDate } from "../shared/lib/date.js";
+
 export const STORAGE_KEY = "gyeol-planner-v1";
-export const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
-export const CATEGORY_TONES = ["blue", "green", "orange", "violet", "gray"];
-export const CATEGORY_ICONS = {
-  tag: "태그",
-  briefcase: "가방",
-  activity: "활동",
-  home: "집",
-  journal: "노트",
-  calendar: "달력",
-  target: "목표",
-  clock: "시계",
-};
-export const categoryIcon = (icon) => Object.hasOwn(CATEGORY_ICONS, icon) ? icon : "tag";
-
-export const DEFAULT_CATEGORIES = [
-  { id: "work", name: "업무", tone: "blue", icon: "briefcase" },
-  { id: "fitness", name: "운동", tone: "green", icon: "activity" },
-  { id: "life", name: "생활", tone: "orange", icon: "home" },
-];
-
-export const pad = (number) => String(number).padStart(2, "0");
-export const fromKey = (key) => new Date(key + "T12:00:00");
-export const dateKey = (date) => [date.getFullYear(),pad(date.getMonth() + 1),pad(date.getDate())].join("-");
-export const shiftDate = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
-export const weekStart = (date) => shiftDate(date, -((date.getDay() + 6) % 7));
-export const minutesAt = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-export const compactDate = (date) => (date.getMonth() + 1) + "월 " + date.getDate() + "일";
-
-export function shortDate(key, showYear = false) {
-  const [year, month, day] = key.split("-");
-  return (showYear ? year + "/" : "") + Number(month) + "/" + Number(day);
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-export function daysBetween(first, last) {
-  return (Date.parse(last + "T00:00:00Z") - Date.parse(first + "T00:00:00Z")) / DAY_MS;
-}
-
-export function weekRange(start) {
-  const end = shiftDate(start, 6);
-  const startYear = start.getFullYear();
-  const endYear = end.getFullYear();
-  const endPrefix = startYear === endYear ? "" : endYear + "년 ";
-  return `${startYear}년 ${compactDate(start)} – ${endPrefix}${compactDate(end)}`;
-}
-
-export function duration(minutes) {
-  if (minutes < 60) return minutes + "분";
-  const remaining = minutes % 60;
-  return Math.floor(minutes / 60) + "시간" + (remaining ? " " + remaining + "분" : "");
-}
 
 function exampleProject(key, category = "work") {
   const date = fromKey(key);
@@ -132,67 +83,6 @@ export function examplePlan(key) {
       { id: "b4", task: "t4", day: key, start: "15:00", end: "15:30" },
     ],
     journal: {daily: {}, weekly: {}, monthly: {}, yearly: {}},
-  };
-}
-
-export function isOnPersonalSchedule(task) {
-  return task.projectId ? task.showOnSchedule === true : task.hiddenFromSchedule !== true;
-}
-
-export function deleteCategory(plan, categoryId) {
-  if (!categoryId || !plan.categories.some((category) => category.id === categoryId)) return plan;
-
-  return {
-    ...plan,
-    categories: plan.categories.filter((category) => category.id !== categoryId),
-    tasks: plan.tasks.map((task) => task.category === categoryId ? {...task, category: ""} : task),
-    routines: plan.routines.map((routine) => routine?.template?.category === categoryId
-      ? {...routine, template: {...routine.template, category: ""}} : routine),
-  };
-}
-
-export function deleteProject(plan, projectId) {
-  if (!projectId || !plan.projects?.some((project) => project?.id === projectId)) return plan;
-
-  function unlinkTask(task) {
-    if (task.projectId !== projectId) return task;
-    const {showOnSchedule, ...fields} = task;
-    return {...fields, projectId: "", hiddenFromSchedule: showOnSchedule !== true};
-  }
-
-  return {
-    ...plan,
-    projects: plan.projects.filter((project) => project?.id !== projectId),
-    tasks: plan.tasks.map(unlinkTask),
-    routines: (plan.routines ?? []).map((routine) => routine?.template?.projectId === projectId
-      ? {...routine, template: unlinkTask(routine.template)} : routine),
-  };
-}
-
-export function deleteTrashedTasks(plan, ids) {
-  const selectedIds = new Set(ids);
-  const removedIds = new Set();
-  const skippedByRoutine = new Map();
-  const tasks = plan.tasks.filter((task) => {
-    if (!task.canceled || !selectedIds.has(task.id)) return true;
-    removedIds.add(task.id);
-    if (task.routineId && task.routineDate) {
-      const dates = skippedByRoutine.get(task.routineId) ?? [];
-      dates.push(task.routineDate);
-      skippedByRoutine.set(task.routineId, dates);
-    }
-    return false;
-  });
-  if (!removedIds.size) return plan;
-
-  return {
-    ...plan,
-    tasks,
-    blocks: plan.blocks.filter((block) => !removedIds.has(block.task)),
-    routines: (plan.routines ?? []).map((routine) => {
-      const dates = skippedByRoutine.get(routine.id);
-      return dates ? {...routine, skipped: [...new Set([...(routine.skipped ?? []), ...dates])]} : routine;
-    }),
   };
 }
 

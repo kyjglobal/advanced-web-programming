@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import Icon from "./icons";
+import Icon from "../shared/ui/icons";
 
 const orderKey = "gyeol-navigation-order";
 const views = new Map([

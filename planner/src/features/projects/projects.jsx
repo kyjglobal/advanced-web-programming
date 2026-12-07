@@ -1,7 +1,7 @@
 import { useState } from "react";
-import ActionMenu from "./action-menu";
-import Icon from "./icons";
-import { compactDate, fromKey } from "./planner-data";
+import ActionMenu from "../../shared/ui/action-menu";
+import Icon from "../../shared/ui/icons";
+import { compactDate, fromKey } from "../../shared/lib/date";
 import "./project-list.css";
 
 export function ProjectList({projects, tasks, onOpenProject}) {

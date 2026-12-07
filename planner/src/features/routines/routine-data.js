@@ -1,4 +1,4 @@
-import { dateKey, daysBetween, fromKey, shiftDate } from "./planner-data.js";
+import { dateKey, daysBetween, fromKey, isPlannerDate, shiftDate } from "../../shared/lib/date.js";
 
 export const ROUTINE_FREQUENCIES = {
   daily: "매일",
@@ -8,10 +8,6 @@ export const ROUTINE_FREQUENCIES = {
 
 export function isRoutineFrequency(value) {
   return typeof value === "string" && Object.hasOwn(ROUTINE_FREQUENCIES, value);
-}
-
-export function isPlannerDate(value) {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && dateKey(fromKey(value)) === value;
 }
 
 function shiftKey(key, days) {

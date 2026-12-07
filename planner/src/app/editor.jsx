@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import Icon from "./icons";
-import { CATEGORY_ICONS, categoryIcon, isOnPersonalSchedule } from "./planner-data";
-import ReminderFields from "./reminder-fields";
-import { ROUTINE_FREQUENCIES } from "./routine-data";
+import Icon from "../shared/ui/icons";
+import { CATEGORY_ICONS, categoryIcon } from "../features/categories/category-data";
+import { isOnPersonalSchedule } from "../features/tasks/task-data";
+import ReminderFields from "../features/reminders/reminder-fields";
+import { ROUTINE_FREQUENCIES } from "../features/routines/routine-data";
 
 const categoryTones = [
   ["blue", "파란색"],

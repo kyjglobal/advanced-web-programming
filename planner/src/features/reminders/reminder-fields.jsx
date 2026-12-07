@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { normalizeReminderDays } from "./deadline-reminders";
-import Icon from "./icons";
+import Icon from "../../shared/ui/icons";
 import "./reminder-fields.css";
 
 const presets = [[7, "일주일 전"], [1, "하루 전"]];

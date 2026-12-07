@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
-import Icon from "./icons";
-import { categoryIcon, compactDate, duration, fromKey } from "./planner-data";
+import Icon from "../../shared/ui/icons";
+import { categoryIcon } from "../categories/category-data";
+import { compactDate, duration, fromKey } from "../../shared/lib/date";
 
 const formatNumber = (value) => value.toLocaleString("ko-KR");
 

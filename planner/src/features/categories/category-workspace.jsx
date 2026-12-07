@@ -1,6 +1,6 @@
-import ActionMenu from "./action-menu";
-import Icon from "./icons";
-import { categoryIcon } from "./planner-data";
+import ActionMenu from "../../shared/ui/action-menu";
+import Icon from "../../shared/ui/icons";
+import { categoryIcon } from "./category-data";
 import "./category-workspace.css";
 
 function CategoryPanel({category, tasks, renderRows, onEditCategory, onDeleteCategory, onAddTask}) {

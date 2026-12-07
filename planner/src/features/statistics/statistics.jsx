@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import Icon from "./icons";
-import { WEEKDAYS, compactDate, dateKey, fromKey, shiftDate } from "./planner-data";
+import Icon from "../../shared/ui/icons";
+import { WEEKDAYS, compactDate, dateKey, fromKey, shiftDate } from "../../shared/lib/date";
 import { buildPlanStatistics } from "./statistics-data";
 import StatisticsInsights from "./statistics-insights";
 

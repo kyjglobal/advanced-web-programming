@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import Icon from "./icons";
-import { shortDate } from "./planner-data";
-import { isPlannerDate } from "./routine-data";
+import Icon from "../../shared/ui/icons";
+import { isPlannerDate, shortDate } from "../../shared/lib/date";
 
 function dropIndex(list, id, pointerY) {
   const otherRows = Array.from(list.children).filter((row) => row.dataset.subtaskId !== id);

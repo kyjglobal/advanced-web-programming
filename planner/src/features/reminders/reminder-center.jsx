@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import Icon from "./icons";
+import Icon from "../../shared/ui/icons";
 import { deadlineReminders, reminderLeadLabel } from "./deadline-reminders.js";
-import { shortDate } from "./planner-data.js";
+import { shortDate } from "../../shared/lib/date.js";
 import "./reminder-center.css";
 
 const historyKey = "gyeol-deadline-reminders";

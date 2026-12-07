@@ -1,25 +1,29 @@
 import { useEffect, useRef, useState } from "react";
-import ActionMenu from "./action-menu";
-import CategoryWorkspace from "./category-workspace";
-import { normalizeReminderDays } from "./deadline-reminders";
+import CategoryWorkspace from "../features/categories/category-workspace";
+import { normalizeReminderDays } from "../features/reminders/deadline-reminders";
 import Editor from "./editor";
-import Icon from "./icons";
-import Journal from "./journal";
-import ProjectWorkspace, { ProjectList } from "./projects";
-import QuickAdd from "./quick-add";
-import ReminderCenter from "./reminder-center";
-import RoutineManager from "./routine-manager";
+import Icon from "../shared/ui/icons";
+import Journal from "../features/journal/journal";
+import ProjectWorkspace, { ProjectList } from "../features/projects/projects";
+import QuickAdd from "../features/tasks/quick-add";
+import ReminderCenter from "../features/reminders/reminder-center";
+import RoutineManager from "../features/routines/routine-manager";
 import SidebarNav from "./sidebar-nav";
-import Statistics from "./statistics";
-import { AllTasks, CompletedPlans, DayBoard, MonthGrid, ScheduledSubtaskRow, TaskRow, Timeline, Trash } from "./planner-views";
+import Statistics from "../features/statistics/statistics";
+import { CATEGORY_TONES, categoryIcon, deleteCategory } from "../features/categories/category-data";
+import GoalCard from "../features/planner/goal-card";
+import { DayBoard, MonthGrid, Timeline } from "../features/planner/planner-views";
+import { deleteProject } from "../features/projects/project-data";
+import { deleteTrashedTasks, isOnPersonalSchedule } from "../features/tasks/task-data";
+import { AllTasks, CompletedPlans, ScheduledSubtaskRow, TaskRow, Trash } from "../features/tasks/task-views";
 import {
-  CATEGORY_TONES, STORAGE_KEY, WEEKDAYS, categoryIcon, compactDate, dateKey, deleteCategory, deleteProject, deleteTrashedTasks, duration,
-  examplePlan, fromKey, isOnPersonalSchedule, minutesAt, readPlan, shiftDate, weekRange, weekStart,
-} from "./planner-data";
+  WEEKDAYS, compactDate, dateKey, duration, fromKey, isPlannerDate, minutesAt, shiftDate, weekRange, weekStart,
+} from "../shared/lib/date";
+import { STORAGE_KEY, examplePlan, readPlan } from "./planner-data";
 import {
-  endRoutineSeries, isPlannerDate, isRoutineFrequency, listRoutineSeries, nextRoutineTasks,
+  endRoutineSeries, isRoutineFrequency, listRoutineSeries, nextRoutineTasks,
   resolveTask, routineOccursOn, routineSubtaskParentsOn, routineTasksOn, saveRoutineSettings, stopRoutine,
-} from "./routine-data";
+} from "../features/routines/routine-data";
 
 const scheduleConflictMessage = "저장된 시간 배정이 내 일정과 겹쳐요. 겹치는 시간 배정을 옮긴 뒤 다시 표시해 주세요.";
 
@@ -762,27 +766,8 @@ export default function Planner() {
   }
 
   function goalCard(goal, child = false) {
-    const related = [...activeTasks, ...upcomingRoutines].filter((task) =>
-      task.goal === goal.id || goals.some((item) => item.parent === goal.id && item.id === task.goal));
-    const complete = related.filter((task) => task.done).length;
-    return <article key={goal.id} className={"goal-card panel" + (child ? " child" : "")}>
-      <span className="goal-icon" data-tone={goal.tone}><Icon name="target" size={21}/></span>
-      <div className="goal-info"><h3>{goal.title}</h3>
-        <p>{goal.date} · 할 일 {complete}/{related.length} 완료</p>
-        {related.length > 0 && <>
-          <progress className="goal-progress" aria-label={goal.title + " 할 일 진행률"} value={complete} max={related.length}/>
-          <ul>{related.map((task) => <li key={task.id}><Icon name={task.done ? "check" : "task"} size={15}/>
-            <button className="text-btn" onClick={() => open("task", {id: task.id})}>{task.title}</button></li>)}</ul>
-        </>}
-      </div>
-      <div className="goal-actions">
-        {!child && <button className="small-btn" onClick={() => open("goal", {parent: goal.id, date: goalEnd})}><Icon name="plus" size={15}/>하위 목표</button>}
-        <ActionMenu label={goal.title + " 더보기"} items={[
-          {label: "수정", icon: "edit", onSelect: () => open("goal", {id: goal.id})},
-          {label: "삭제", icon: "trash", danger: true, onSelect: () => open("deleteGoal", {id: goal.id, title: goal.title})},
-        ]}/>
-      </div>
-    </article>;
+    return <GoalCard key={goal.id} goal={goal} child={child} tasks={[...activeTasks, ...upcomingRoutines]}
+      goals={goals} goalEnd={goalEnd} open={open}/>;
   }
 
   function openGoalPeriod(goal, period) {

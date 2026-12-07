@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
-import Icon from "./icons";
+import Icon from "../../shared/ui/icons";
 import {
   hasJournalEntry, journalCalendarRows, journalEntries, journalKey, journalPageEntries,
   journalPageKey, journalPageLabel, journalPeriodLabel, journalReferences, journalTextParts, shiftJournalPage,
 } from "./journal-data";
-import { WEEKDAYS, dateKey, fromKey, shiftDate } from "./planner-data";
+import { WEEKDAYS, dateKey, fromKey, shiftDate } from "../../shared/lib/date";
 
 const SCOPES = {
   daily: {label: "일간", placeholder: "오늘 있었던 일이나 기억하고 싶은 순간을 적어보세요."},

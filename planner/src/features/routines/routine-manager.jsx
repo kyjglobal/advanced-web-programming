@@ -1,6 +1,6 @@
-import ActionMenu from "./action-menu";
-import Icon from "./icons";
-import { WEEKDAYS, compactDate, fromKey } from "./planner-data";
+import ActionMenu from "../../shared/ui/action-menu";
+import Icon from "../../shared/ui/icons";
+import { WEEKDAYS, compactDate, fromKey } from "../../shared/lib/date";
 import { ROUTINE_FREQUENCIES } from "./routine-data";
 
 function repeatLabel(rule) {
