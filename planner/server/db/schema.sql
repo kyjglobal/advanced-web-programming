@@ -20,3 +20,13 @@ CREATE TABLE IF NOT EXISTS user_plans (
   revision INT UNSIGNED NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS project_members (
+  owner_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  project_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  member_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (owner_id, project_id, member_id),
+  INDEX project_members_by_member (member_id),
+  FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE CASCADE,
+  FOREIGN KEY (member_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

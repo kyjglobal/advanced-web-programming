@@ -48,3 +48,16 @@
 }
 .project-card-status { margin-top: auto; }
 .project-card-empty { display: block; margin-top: 12px; color: var(--muted); font-size: .8125rem; }
+.project-overview-actions, .project-invite-form, .shared-task-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.project-overview-actions { flex-shrink: 0; }
+.project-invite-form { align-items: end; }
+.project-invite-form > label { flex: 1 1 180px; }
+.project-members, .shared-checklist { list-style: none; margin: 0; padding: 0; }
+.project-members:empty { display: none; }
+.project-members > li, .shared-checklist > li { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.project-members > li { justify-content: space-between; border-top: 1px solid var(--line); }
+.project-members small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.shared-projects { display: grid; gap: 8px; margin-top: 22px; }
+.shared-projects > h2 { font-size: 1.1rem; }
+.shared-checklist { padding-inline-start: 12px; font-size: .875rem; }
+.shared-project-detail .task-row { overflow-wrap: anywhere; }

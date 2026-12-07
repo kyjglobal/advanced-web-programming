@@ -4,13 +4,15 @@ import { requireAccount } from "./auth/session.js";
 import { checkJsonRequest } from "./http/json-request.js";
 import { createAuthRouter } from "./routes/auth.js";
 import { createPlanRouter } from "./routes/plan.js";
+import { createProjectRouter } from "./routes/projects.js";
 
-export function createApp({accounts, plans}, options) {
+export function createApp({accounts, plans, members}, options) {
   const app = express();
   app.disable("x-powered-by");
   app.use("/api", checkJsonRequest, cookieParser());
   app.use("/api/auth", express.json({limit: "8kb"}), createAuthRouter(accounts, options));
   app.use("/api/plan", requireAccount(accounts), express.json({limit: "2mb"}), createPlanRouter(plans));
+  app.use("/api/projects", requireAccount(accounts), express.json({limit: "8kb"}), createProjectRouter(plans, members));
   app.use((error, _req, res, next) => {
     if (res.headersSent) return next(error);
     if (error.type === "entity.parse.failed" || error.type === "entity.too.large") {

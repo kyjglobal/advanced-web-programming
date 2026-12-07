@@ -74,7 +74,7 @@ function ProjectReviews({reviews = [], onAddReview, onEditReview, onDeleteReview
 
 export default function ProjectWorkspace({
   project, tasks, categoryFilter, onEditProject, onDeleteProject, onAddTask, onLinkTask,
-  onAddReview, onEditReview, onDeleteReview, renderRows,
+  onAddReview, onEditReview, onDeleteReview, renderRows, sharing,
 }) {
   const [section, setSection] = useState("tasks");
   const completedCount = tasks.filter((task) => task.done).length;
@@ -91,10 +91,12 @@ export default function ProjectWorkspace({
     <header className="panel project-overview">
       <div className="project-overview-head">
         <h2>{project.title}</h2>
-        <ActionMenu label={project.title + " 프로젝트 더보기"} items={[
-          {label: "프로젝트 수정", icon: "edit", onSelect: onEditProject},
-          {label: "프로젝트 삭제", icon: "trash", danger: true, onSelect: onDeleteProject},
-        ]}/>
+        <div className="project-overview-actions">{sharing}
+          <ActionMenu label={project.title + " 프로젝트 더보기"} items={[
+            {label: "프로젝트 수정", icon: "edit", onSelect: onEditProject},
+            {label: "프로젝트 삭제", icon: "trash", danger: true, onSelect: onDeleteProject},
+          ]}/>
+        </div>
       </div>
       {project.description && <p className="project-description">{project.description}</p>}
       {tasks.length > 0 && <div className="project-progress">

@@ -10,6 +10,7 @@ import { mergeBrowserPlan } from "./plan-import";
 import Icon from "../shared/ui/icons";
 import Journal from "../features/journal/journal";
 import ProjectWorkspace, { ProjectList } from "../features/projects/projects";
+import ProjectSharing, { SharedProject, SharedProjects } from "../features/projects/project-sharing";
 import QuickAdd from "../features/tasks/quick-add";
 import ReminderCenter from "../features/reminders/reminder-center";
 import RoutineManager from "../features/routines/routine-manager";
@@ -109,6 +110,7 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
   const [journalDrafts, setJournalDrafts] = useState(() => new Map());
   const [filter, setFilter] = useState("");
   const [projectId, setProjectId] = useState("");
+  const [sharedProject, setSharedProject] = useState(null);
   const [form, setForm] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -136,7 +138,7 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
 
   useEffect(() => {
     if (mode === "categories" || mode === "projects") workspaceHeading.current?.focus();
-  }, [mode, projectId]);
+  }, [mode, projectId, sharedProject]);
 
   const day = fromKey(selected);
   const year = day.getFullYear();
@@ -223,7 +225,10 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
     setNotice("");
     setFocusInbox(0);
     if (view === "day" || (view === "review" && mode !== "review")) setSelected(today);
-    if (view === "projects") setProjectId(nextProjectId);
+    if (view === "projects") {
+      setProjectId(nextProjectId);
+      setSharedProject(null);
+    }
     setMode(view);
   }
 
@@ -869,7 +874,7 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
             <Icon name="plus" size={18}/>루틴 추가</button>}
           {managesCategories && <button type="button" className="primary" aria-haspopup="dialog" onClick={() => open("category")}>
             <Icon name="plus" size={18}/>카테고리 추가</button>}
-          {managesProjects && (project ? <button type="button" className="small-btn project-back" onClick={() => selectView("projects")}>
+          {managesProjects && (project || sharedProject ? <button type="button" className="small-btn project-back" onClick={() => selectView("projects")}>
             <Icon name="left" size={16}/>프로젝트 목록</button> :
             <button type="button" className="primary" aria-haspopup="dialog" onClick={() => open("project")}>
               <Icon name="plus" size={18}/>프로젝트 추가</button>)}
@@ -906,8 +911,14 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
         }}
         onAddTask={(category) => open("task", {category, day: ""})}/>}
 
-      {managesProjects && !project && <ProjectList projects={projects} tasks={workspaceTasks} onOpenProject={selectProject}/>}
+      {managesProjects && !project && !sharedProject && <>
+        <ProjectList projects={projects} tasks={workspaceTasks} onOpenProject={selectProject}/>
+        {user && <SharedProjects accountId={user.id} onOpen={setSharedProject}/>}
+      </>}
+      {managesProjects && sharedProject && user && <SharedProject key={`${sharedProject.ownerId}:${sharedProject.id}`}
+        accountId={user.id} reference={sharedProject}/>}
       {project && <ProjectWorkspace key={project.id} project={project}
+        sharing={user && <ProjectSharing accountId={user.id} projectId={project.id}/>}
         tasks={projectTasks} categoryFilter={filter} renderRows={renderRows}
         onEditProject={() => open("project", {id: project.id, title: project.title, description: project.description})}
         onDeleteProject={() => open("deleteProject", {id: project.id, title: project.title})}

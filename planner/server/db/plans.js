@@ -15,10 +15,29 @@ export function createPlanStore(pool) {
           return null;
         }
       }
-      const [result] = await pool.execute(
-        "UPDATE user_plans SET plan = ?, revision = revision + 1 WHERE user_id = ? AND revision = ?",
-        [json, userId, revision]);
-      return result.affectedRows === 1 ? revision + 1 : null;
+      const connection = await pool.getConnection();
+      try {
+        await connection.beginTransaction();
+        const [result] = await connection.execute(
+          "UPDATE user_plans SET plan = ?, revision = revision + 1 WHERE user_id = ? AND revision = ?",
+          [json, userId, revision]);
+        if (!result.affectedRows) {
+          await connection.rollback();
+          return null;
+        }
+        await connection.execute(
+          `DELETE FROM project_members WHERE owner_id = ? AND NOT EXISTS (
+             SELECT 1 FROM JSON_TABLE(?, '$[*]' COLUMNS (id VARCHAR(128) PATH '$')) AS projects
+             WHERE BINARY projects.id = BINARY project_members.project_id
+           )`, [userId, JSON.stringify(plan.projects.map((project) => project.id))]);
+        await connection.commit();
+        return revision + 1;
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
+      }
     },
   };
 }
