@@ -2,6 +2,10 @@
 
 계획해요는 과제나 프로젝트의 **마감일과 실제 작업할 날짜를 함께 관리**할 수 있는 개인 플래너입니다. 예를 들어 발표 준비를 자료 조사, 슬라이드 작성, 리허설로 나누고 각 작업을 다른 날짜에 배정할 수 있습니다. 공동 작업이 필요하면 선택한 프로젝트의 진행 상황을 다른 계정에 공유할 수 있습니다.
 
+![오늘의 계획 화면의 할 일 목록과 24시간 타임라인](docs/screenshots/daily-planner.png)
+
+*오늘의 할 일과 시간 배정을 한 화면에서 확인할 수 있습니다.*
+
 ## 실행하기
 
 Node.js 22.18에서 확인했습니다. 저장소의 `planner/` 폴더에서 다음 명령을 실행합니다.
@@ -21,6 +25,10 @@ npm start
 - **기록** — 일기와 프로젝트 회고를 기록하고, 오늘 하기·내일로 미루기·반복 루틴·마감 알림과 통계를 사용할 수 있습니다.
 - **프로젝트** — 할 일과 체크리스트를 묶어 관리하고 프로젝트를 복제합니다. 같은 서버에 접속하는 다른 계정에는 가입 이메일로 보기 권한을 부여하거나 해제합니다.
 - **파일 공유** — 프로젝트를 JSON으로 내보내 상대에게 전달할 수 있습니다. 상대 PC에서는 내용을 미리 본 뒤 자기 플래너에 사본을 추가합니다.
+
+![프로젝트 상세 화면의 할 일, 체크리스트, 완료율](docs/screenshots/project-workspace.png)
+
+*프로젝트에 연결된 할 일과 체크리스트를 관리하고 완료 현황을 확인할 수 있습니다.*
 
 ## 기술과 디렉터리
 
@@ -58,6 +66,37 @@ flowchart LR
 4. **파일 공유** — 프로젝트를 버전과 파일 ID가 포함된 JSON으로 내보냅니다. 받는 쪽에서는 실행일·마감일과 완료 상태를 미리 본 뒤 프로젝트 사본을 추가합니다. 이미 가져온 파일 ID는 중복 추가를 막는 데 사용합니다.
 
 ## 데이터베이스 스키마
+
+```mermaid
+erDiagram
+    USERS ||..o{ AUTH_SESSIONS : "로그인 세션"
+    USERS ||--o| USER_PLANS : "개인 계획"
+    USERS ||--o{ PROJECT_MEMBERS : "소유자"
+    USERS ||--o{ PROJECT_MEMBERS : "공유받은 계정"
+
+    USERS {
+        TEXT id PK
+        TEXT display_name
+        TEXT email UK
+        TEXT password_hash
+        TEXT created_at
+    }
+    AUTH_SESSIONS {
+        BLOB token_hash PK
+        TEXT user_id FK
+        INTEGER expires_at
+    }
+    USER_PLANS {
+        TEXT user_id PK, FK
+        TEXT plan "플래너 JSON"
+        INTEGER revision
+    }
+    PROJECT_MEMBERS {
+        TEXT owner_id PK, FK
+        TEXT project_id PK "소유자의 계획 JSON 안의 프로젝트 ID"
+        TEXT member_id PK, FK
+    }
+```
 
 | 테이블 | 키와 관계 | 저장 내용 |
 | --- | --- | --- |
