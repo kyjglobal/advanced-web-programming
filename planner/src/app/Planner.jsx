@@ -9,6 +9,8 @@ import Icon from "../shared/ui/icons";
 import Journal from "../features/journal/journal";
 import ProjectWorkspace, { ProjectList } from "../features/projects/projects";
 import ProjectSharing, { SharedProject, SharedProjects } from "../features/projects/project-sharing";
+import ProjectFileImport from "../features/projects/project-file-import";
+import { duplicateProject, exportProjectFile, importProjectFile } from "../features/projects/project-file";
 import QuickAdd from "../features/tasks/quick-add";
 import ReminderCenter from "../features/reminders/reminder-center";
 import RoutineManager from "../features/routines/routine-manager";
@@ -28,9 +30,10 @@ import {
   WEEKDAYS, compactDate, dateKey, fromKey, isPlannerDate, minutesAt, shiftDate, weekRange, weekStart,
 } from "../shared/lib/date";
 import usePlannerStorage, { readPlannerTheme } from "./usePlannerStorage";
+import { readPlannerView, savePlannerView } from "./planner-view-storage";
 import {
-  endRoutineSeries, isRoutineFrequency, listRoutineSeries, nextRoutineTasks,
-  resolveTask, routineOccursOn, routineSubtaskParentsOn, routineTasksOn, saveRoutineSettings, stopRoutine,
+  deleteEndedRoutine, endRoutineSeries, isRoutineFrequency, listRoutineSeries, nextRoutineTasks,
+  resolveTask, restoreEndedRoutine, routineOccursOn, routineSubtaskParentsOn, routineTasksOn, saveRoutineSettings, stopRoutine,
 } from "../features/routines/routine-data";
 
 const scheduleConflictMessage = "저장된 시간 배정이 내 일정과 겹쳐요. 겹치는 시간 배정을 옮긴 뒤 다시 표시해 주세요.";
@@ -100,20 +103,28 @@ export default function Planner() {
 
 function PlannerWorkspace({user, onLogout, initialSnapshot}) {
   const [today, setToday] = useState(() => dateKey(new Date()));
-  const [selected, setSelected] = useState(today);
+  const accountId = user?.id;
+  const [initialView] = useState(() => readPlannerView(accountId, today));
+  const [selected, setSelected] = useState(initialView.selected);
   const {data, setData, theme, setTheme, saving, saveError, retrySave} = usePlannerStorage(today, user, initialSnapshot);
-  const [mode, setMode] = useState("day");
-  const [goalPeriod, setGoalPeriod] = useState("year");
+  const [mode, setMode] = useState(initialView.mode);
+  const [goalPeriod, setGoalPeriod] = useState(initialView.goalPeriod);
   const [focusInbox, setFocusInbox] = useState(0);
   const [journalDrafts, setJournalDrafts] = useState(() => new Map());
-  const [filter, setFilter] = useState("");
-  const [projectId, setProjectId] = useState("");
-  const [sharedProject, setSharedProject] = useState(null);
+  const [filter, setFilter] = useState(() => data.categories.some(({id}) => id === initialView.filter) ? initialView.filter : "");
+  const [projectId, setProjectId] = useState(initialView.projectId);
+  const [projectSection, setProjectSection] = useState(initialView.projectSection);
+  const [journalView, setJournalView] = useState(initialView.journalView);
+  const [sharedProject, setSharedProject] = useState(initialView.sharedProject);
   const [form, setForm] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const workspaceHeading = useRef(null);
   const { tasks, goals, blocks, categories, journal, routines, projects } = data;
+
+  useEffect(() => {
+    savePlannerView(accountId, {selected, mode, goalPeriod, filter, projectId, sharedProject, projectSection, journalView});
+  }, [accountId, selected, mode, goalPeriod, filter, projectId, sharedProject, projectSection, journalView]);
 
   useEffect(() => {
     let timer;
@@ -223,9 +234,11 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
     setNotice("");
     setFocusInbox(0);
     if (view === "day" || (view === "review" && mode !== "review")) setSelected(today);
+    if (view === "review" && mode !== "review") setJournalView(null);
     if (view === "projects") {
       setProjectId(nextProjectId);
       setSharedProject(null);
+      setProjectSection("tasks");
     }
     setMode(view);
   }
@@ -246,6 +259,14 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
 
   function selectProject(id) {
     selectView("projects", id);
+  }
+
+  function addProjectCopy({project: copy, tasks: copiedTasks}) {
+    setData((current) => {
+      if (copy.importedFileId && current.projects.some((item) => item.importedFileId === copy.importedFileId)) return current;
+      return {...current, projects: [...current.projects, copy], tasks: [...current.tasks, ...copiedTasks]};
+    });
+    selectProject(copy.id);
   }
 
   function saveJournalEntry(scope, key, value) {
@@ -381,8 +402,32 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
     return id;
   }
 
+  function restoreRoutine(rule) {
+    const newRuleId = crypto.randomUUID();
+    if (!restoreEndedRoutine(routines, tasks, rule.id, newRuleId, today)) {
+      setNotice("");
+      return setError("복구할 종료 루틴을 찾을 수 없어요.");
+    }
+    setData((current) => {
+      const restored = restoreEndedRoutine(current.routines, current.tasks, rule.id, newRuleId, today);
+      return restored ? {...current, ...restored} : current;
+    });
+    setError("");
+    setNotice(`‘${rule.template.title}’ 루틴을 복구했어요.`);
+  }
+
   function submit(event) {
     event.preventDefault();
+    if (form.kind === "deleteEndedRoutine") {
+      if (deleteEndedRoutine(routines, form.id, today) === routines) return setError("삭제할 종료 루틴을 찾을 수 없어요.");
+      setData((current) => {
+        const remaining = deleteEndedRoutine(current.routines, form.id, today);
+        return remaining === current.routines ? current : {...current, routines: remaining};
+      });
+      closeEditor();
+      setNotice(`‘${form.title}’ 루틴을 삭제했어요.`);
+      return;
+    }
     if (form.kind === "stopRoutineSeries") {
       const rule = routines.find((item) => item.id === form.id);
       const stopped = endRoutineSeries(routines, tasks, form.id, form.cutoff);
@@ -866,8 +911,11 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
             <Icon name="plus" size={18}/>카테고리 추가</button>}
           {managesProjects && (project || sharedProject ? <button type="button" className="small-btn project-back" onClick={() => selectView("projects")}>
             <Icon name="left" size={16}/>프로젝트 목록</button> :
-            <button type="button" className="primary" aria-haspopup="dialog" onClick={() => open("project")}>
-              <Icon name="plus" size={18}/>프로젝트 추가</button>)}
+            <>
+              <ProjectFileImport projects={projects} onImport={(file) => addProjectCopy(importProjectFile(file))}/>
+              <button type="button" className="primary" aria-haspopup="dialog" onClick={() => open("project")}>
+                <Icon name="plus" size={18}/>프로젝트 추가</button>
+            </>)}
           {(hasDateNavigation || addsTasks) && <button className="primary" onClick={() => {
             if (mode === "year" || mode === "month") open("goal", {date: mode === "year" ? goalEnd : dateKey(monthLast)});
             else open("task", {category: filter, day: mode === "all" ? "" : selected});
@@ -908,9 +956,16 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
       {managesProjects && sharedProject && user && <SharedProject key={`${sharedProject.ownerId}:${sharedProject.id}`}
         accountId={user.id} reference={sharedProject}/>}
       {project && <ProjectWorkspace key={project.id} project={project}
+        section={projectSection} onSelectSection={setProjectSection}
         sharing={user && <ProjectSharing accountId={user.id} projectId={project.id}/>}
         tasks={projectTasks} categoryFilter={filter} renderRows={renderRows}
         onEditProject={() => open("project", {id: project.id, title: project.title, description: project.description})}
+        onExport={() => {
+          setError("");
+          setNotice("");
+          try { exportProjectFile(project, tasks); } catch (error) { setError(error.message); }
+        }}
+        onDuplicate={() => addProjectCopy(duplicateProject(project, tasks))}
         onDeleteProject={() => open("deleteProject", {id: project.id, title: project.title})}
         onAddTask={() => open("task", {projectId: project.id, day: ""})}
         onLinkTask={() => open("linkProjectTask", {projectId: project.id})}
@@ -927,7 +982,9 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
         onStop={({rule}) => open("stopRoutineSeries", {
           id: rule.id, title: rule.template.title, cutoff: today,
           cutoffLabel: today.slice(0, 4) + "년 " + compactDate(fromKey(today)),
-        })}/>}
+        })}
+        onRestore={({rule}) => restoreRoutine(rule)}
+        onDelete={({rule}) => open("deleteEndedRoutine", {id: rule.id, title: rule.template.title})}/>}
 
       {mode === "completed" && <CompletedPlans tasks={visibleTasks} renderRows={renderRows}/>}
       {mode === "statistics" && <Statistics tasks={scheduleTasks} blocks={filteredBlocks} today={today}
@@ -946,7 +1003,10 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
       {mode === "day" && <DailyPlan day={day} today={today} week={week} tasks={activeTasks} goals={goals}
         itemsFor={itemsFor} subtasksFor={subtasksFor} minutesFor={minutesFor} renderDayBoard={renderDayBoard}
         blocks={filteredBlocks} categoryFor={categoryFor} open={open} onSelectDate={setSelected}
-        onOpenGoal={openGoalPeriod} onWriteJournal={() => setMode("review")}/>}
+        onOpenGoal={openGoalPeriod} onWriteJournal={() => {
+          setJournalView(null);
+          setMode("review");
+        }}/>}
 
       {mode === "week" && <WeeklyPlan week={week} renderDayBoard={renderDayBoard}/>}
 
@@ -960,6 +1020,7 @@ function PlannerWorkspace({user, onLogout, initialSnapshot}) {
       </section>}
 
       {mode === "review" && <Journal today={today} initialDate={selected} journal={journal}
+        initialView={journalView} onViewChange={setJournalView}
         drafts={journalDrafts} onDraftChange={changeJournalDraft} onSave={saveJournalEntry} renderPlanContext={renderJournalPlan}/>}
     </main>
     {form && <Editor form={{...form, category: form.category ?? filter,

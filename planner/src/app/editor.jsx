@@ -36,6 +36,10 @@ const deletePrompts = {
     heading: "회고 삭제",
     description: " 회고를 삭제할까요? 삭제 후에는 복원할 수 없습니다.",
   },
+  deleteEndedRoutine: {
+    heading: "종료한 루틴 삭제",
+    description: " 루틴을 삭제할까요? 저장된 할 일과 완료 기록은 유지됩니다.",
+  },
 };
 
 function ActiveEditor({

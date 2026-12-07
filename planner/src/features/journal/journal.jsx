@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "../../shared/ui/icons";
 import {
   hasJournalEntry, journalCalendarRows, journalEntries, journalKey, journalPageEntries,
@@ -121,11 +121,14 @@ function JournalArchive({entries, onOpen}) {
   </section>;
 }
 
-export default function Journal({today, initialDate, journal, drafts, onDraftChange, onSave, renderPlanContext}) {
-  const [scope, setScope] = useState("daily");
-  const [anchor, setAnchor] = useState(initialDate);
-  const [page, setPage] = useState(() => journalPageKey("daily", initialDate));
-  const [showArchive, setShowArchive] = useState(false);
+export default function Journal({today, initialDate, initialView, onViewChange, journal, drafts, onDraftChange, onSave, renderPlanContext}) {
+  const [scope, setScope] = useState(initialView?.scope ?? "daily");
+  const [anchor, setAnchor] = useState(initialView?.anchor ?? initialDate);
+  const [page, setPage] = useState(() => initialView?.page ?? journalPageKey("daily", initialDate));
+  const [showArchive, setShowArchive] = useState(initialView?.showArchive ?? false);
+  useEffect(() => {
+    onViewChange({scope, anchor, page, showArchive});
+  }, [onViewChange, scope, anchor, page, showArchive]);
   const focusEntry = useRef(null);
   const selected = journalKey(scope, anchor);
   const entryId = `${scope}:${selected}`;

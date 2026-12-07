@@ -61,3 +61,6 @@
 .shared-projects > h2 { font-size: 1.1rem; }
 .shared-checklist { padding-inline-start: 12px; font-size: .875rem; }
 .shared-project-detail .task-row { overflow-wrap: anywhere; }
+.project-file-preview { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; padding: 12px; background: var(--sunken); border: 1px solid var(--line); border-radius: 8px; }
+.project-file-preview ul { margin: 0; padding-inline-start: 22px; max-height: 180px; overflow: auto; }
+.heading-actions:has(.project-file-import) { flex-wrap: wrap; justify-content: flex-end; }

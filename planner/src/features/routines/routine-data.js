@@ -106,6 +106,18 @@ function closeRule(routine, cutoff) {
   return !routine.end || routine.end > cutoff ? {...routine, end: cutoff} : routine;
 }
 
+function isContinuing(rule, today) {
+  return !rule.end || (rule.end > today && rule.end > rule.start);
+}
+
+function findEndedRule(routines, ruleId, today) {
+  const source = routines.find((rule) => rule?.id === ruleId);
+  if (!isPlannerDate(today) || !isUsableRoutine(source)) return undefined;
+  const hasContinuingRule = routines.some((rule) => seriesId(rule) === seriesId(source)
+    && isUsableRoutine(rule) && isContinuing(rule, today));
+  return hasContinuingRule ? undefined : source;
+}
+
 function nextSlot(routine, nominal) {
   const next = shiftKey(nominal, 1);
   return isPlannerDate(next) ? firstOnOrAfter(routine, next) : "";
@@ -262,7 +274,7 @@ export function listRoutineSeries(routines, tasks, today) {
   const overrides = actualSlots(tasks);
   for (const [id, rules] of bySeries) {
     rules.reverse().sort((a, b) => b.start.localeCompare(a.start));
-    const continuing = rules.filter((rule) => !rule.end || (rule.end > today && rule.end > rule.start));
+    const continuing = rules.filter((rule) => isContinuing(rule, today));
     if (!continuing.length) {
       const rule = rules.find((entry) => entry.end > entry.start) ?? rules[0];
       const endedOn = rules.reduce((latest, entry) => entry.end > latest ? entry.end : latest, "");
@@ -341,4 +353,19 @@ export function endRoutineSeries(routines, tasks, ruleId, cutoff) {
     tasks: tasks.map((task) => versions.has(task.routineId) && !task.done && !task.canceled &&
       (task.routineDate >= cutoff || task.day >= cutoff) ? {...task, canceled: true} : task),
   };
+}
+
+export function restoreEndedRoutine(routines, tasks, ruleId, newRuleId, today) {
+  const source = findEndedRule(routines, ruleId, today);
+  if (!source) return undefined;
+  return saveRoutineSettings(routines, tasks, {
+    id: newRuleId, sourceId: source.id, title: source.template.title, category: source.template.category,
+    frequency: source.frequency, start: firstOnOrAfter(source, today), preserveAnchor: true,
+  });
+}
+
+export function deleteEndedRoutine(routines, ruleId, today) {
+  const source = findEndedRule(routines, ruleId, today);
+  if (!source) return routines;
+  return routines.filter((rule) => seriesId(rule) !== seriesId(source));
 }

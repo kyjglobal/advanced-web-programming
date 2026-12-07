@@ -1,4 +1,3 @@
-import { useState } from "react";
 import ActionMenu from "../../shared/ui/action-menu";
 import Icon from "../../shared/ui/icons";
 import { compactDate, fromKey } from "../../shared/lib/date";
@@ -74,9 +73,8 @@ function ProjectReviews({reviews = [], onAddReview, onEditReview, onDeleteReview
 
 export default function ProjectWorkspace({
   project, tasks, categoryFilter, onEditProject, onDeleteProject, onAddTask, onLinkTask,
-  onAddReview, onEditReview, onDeleteReview, renderRows, sharing,
+  onAddReview, onEditReview, onDeleteReview, renderRows, sharing, onExport, onDuplicate, section, onSelectSection,
 }) {
-  const [section, setSection] = useState("tasks");
   const completedCount = tasks.filter((task) => task.done).length;
   const orderedTasks = tasks.filter((task) => !categoryFilter || task.category === categoryFilter).sort((first, second) =>
     Number(!first.due) - Number(!second.due) ||
@@ -94,6 +92,8 @@ export default function ProjectWorkspace({
         <div className="project-overview-actions">{sharing}
           <ActionMenu label={project.title + " 프로젝트 더보기"} items={[
             {label: "프로젝트 수정", icon: "edit", onSelect: onEditProject},
+            {label: "파일로 내보내기", icon: "restore", onSelect: onExport},
+            {label: "프로젝트 복제", icon: "plus", onSelect: onDuplicate},
             {label: "프로젝트 삭제", icon: "trash", danger: true, onSelect: onDeleteProject},
           ]}/>
         </div>
@@ -106,9 +106,9 @@ export default function ProjectWorkspace({
     </header>
     <div className="project-sections" role="group" aria-label="프로젝트 화면">
       <button className="small-btn" type="button" aria-pressed={section === "tasks"}
-        onClick={() => setSection("tasks")}>할 일</button>
+        onClick={() => onSelectSection("tasks")}>할 일</button>
       <button className="small-btn" type="button" aria-pressed={section === "reviews"}
-        onClick={() => setSection("reviews")}>회고</button>
+        onClick={() => onSelectSection("reviews")}>회고</button>
     </div>
     {section === "tasks" ? <section className="panel" aria-label="프로젝트 할 일">
       <div className="panel-head project-task-actions">
