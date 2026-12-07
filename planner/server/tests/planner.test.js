@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import test from "node:test";
-import { mergeBrowserPlan } from "../../src/app/plan-import.js";
 import { emptyPlan } from "../../src/app/planner-data.js";
 import { createApp } from "../app.js";
 import { createAccountStore } from "../db/accounts.js";
@@ -18,25 +17,6 @@ function task(id, title, project = "") {
   return {id, title, projectId: project, done: false, day, due: "", minutes: 0,
     subtasks: [{id: `check-${id}`, title: "Fixture checklist", done: true}]};
 }
-
-test("browser import preserves account data and is idempotent", () => {
-  const current = emptyPlan();
-  current.tasks.push(task("first", "Account version"));
-  current.journal.daily[day] = "Account journal";
-  const browser = emptyPlan();
-  browser.tasks.push(task("first", "Browser version"), task("second", "Browser-only task"));
-  browser.tasks[0].subtasks.push({id: "additional-check", title: "Browser-only checklist item", done: false});
-  browser.journal.daily[day] = "Browser journal";
-  browser.journal.daily["2026-12-08"] = "Browser-only journal";
-
-  const merged = mergeBrowserPlan(current, browser);
-  assert.deepEqual(merged.tasks.map(({title}) => title), ["Account version", "Browser-only task"]);
-  assert.equal(merged.tasks[0].subtasks.length, 2);
-  assert.equal(merged.journal.daily[day], "Account journal");
-  assert.equal(merged.journal.daily["2026-12-08"], "Browser-only journal");
-  assert.equal(mergeBrowserPlan(merged, browser), merged);
-  assert.equal(current.tasks[0].subtasks.length, 1);
-});
 
 test("authentication, private storage and project sharing through Express and MySQL", {timeout: 30000}, async (t) => {
   const pool = createPool();

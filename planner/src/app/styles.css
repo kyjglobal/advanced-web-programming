@@ -156,7 +156,6 @@ button:not(.primary):not(.block):not(.path-active):active { background-color: va
   color: var(--tone-ink, var(--primary-text)); background: var(--tone-bg, var(--primary-soft)); flex: none;
 }
 .device-label { margin-top: auto; padding: 14px 4px 0; color: var(--muted); font-size: .75rem; }
-.local-plan-import { align-self: flex-start; margin: 5px 4px; }
 .planner-loading { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 24px; }
 .planner-save-error { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; color: var(--danger); }
 .page { width: 100%; max-width: 1440px; margin: 0 auto; padding: 30px clamp(20px, 3vw, 40px) 44px; min-width: 0; }
